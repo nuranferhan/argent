@@ -164,27 +164,17 @@ internal object LegacyEnglishUiCatalogPart5 {
             ),
             (
                 "Kripto: Binance public feed. BIST ve sağlayıcı anahtarı bulunmayan" +
-                    " ürünler: paper simülasyonu. Veri yenileme aralığı, Finnhub kota" +
+                    " ürünler: paper simülasyonu. Veri yenileme aralığı güncelleme sıklığını" +
                     " kullanımını kontrol etmeye yardımcı olur."
             ) to (
                 "Crypto: Binance public feed. BIST and products without a provider key" +
-                    " use paper simulation. The refresh interval helps control Finnhub" +
+                    " use paper simulation. The refresh interval controls update" +
                     " quota usage."
             ),
             (
-                "FINNHUB_API_KEY ekleyince hesabınızın kapsamındaki gerçek Nasdaq" +
-                    " referans fiyatları ve haber akışı açılır. Demo fiyatı gösterilmiyor."
+                "Kripto: Binance public feed. BIST ve ABD hisseleri simüle edilir."
             ) to (
-                "Add FINNHUB_API_KEY to enable Nasdaq reference quotes and news" +
-                    " available under your account. Demo prices are not shown."
-            ),
-            (
-                "FINNHUB_API_KEY eklenince hesabınızın kapsamındaki gerçek Nasdaq" +
-                    " referans fiyatları ve haberler açılır. Burada örnek fiyat" +
-                    " kullanılmaz."
-            ) to (
-                "Add FINNHUB_API_KEY to enable Nasdaq reference quotes and news" +
-                    " available under your account. Sample prices are not used."
+                "Crypto: Binance public feed. BIST and US equities are simulated."
             ),
             (
                 "Kotasyon alınamadı; otomatik olarak yeniden denenecek."

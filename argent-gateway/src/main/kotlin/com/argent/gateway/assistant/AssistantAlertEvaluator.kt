@@ -26,7 +26,7 @@ internal object AssistantAlertEvaluator {
     ): List<String> {
         val findings = mutableListOf<String>()
         if (marketMode.contains("DOWN", true) || marketMode.contains("DISCONNECTED", true) || marketMode.contains("UNAVAILABLE", true) || marketMode.contains("STALE", true)) {
-            findings += if (english) "Market data feed appears disconnected or delayed: $marketMode" else "Piyasa veri akışı bağlantısız veya gecikmeli görünüyor: $marketMode"
+            findings += if (english) "Market data feed is unavailable or stale: $marketMode" else "Piyasa veri akışı kullanılamıyor veya güncel değil: $marketMode"
         }
         if (ticker != null && now - ticker.timestamp > 60_000L) {
             findings += if (english) "The ${ticker.symbol} quote is over 60 seconds old and may be stale." else "${ticker.symbol} kotasyonu 60 saniyeden eski; fiyat güncel olmayabilir."

@@ -13,7 +13,7 @@ object StringsTr {
             UiTextKey.LIGHT to "Açık",
             UiTextKey.TEXT_SIZE to "Metin boyutu %s%%",
             UiTextKey.MARKET_DATA to "Piyasa verileri",
-            UiTextKey.FINNHUB_AUTO_REFRESH to "Finnhub kotasyonları ve haberler ekran açıkken otomatik yenilenir.",
+            UiTextKey.MARKET_AUTO_REFRESH to "Piyasa kotasyonları ve resmî haber başlıkları ekran açıkken yenilenir.",
             UiTextKey.GENERAL_REFRESH to "Genel veri kontrolü: %s sn",
             UiTextKey.ORDER_SAFETY to "Emir güvenliği",
             UiTextKey.AI_ORDER_CONFIRMATION to
@@ -24,7 +24,7 @@ object StringsTr {
             UiTextKey.MARKET_COVERAGE to "Piyasa kapsamı",
             UiTextKey.MARKET_COVERAGE_DESCRIPTION to
                 "Kripto: Binance public feed. BIST ve sağlayıcı anahtarı bulunmayan ürünler: " +
-                "paper simülasyonu. Veri yenileme aralığı, Finnhub kota kullanımını kontrol etmeye yardımcı olur.",
+                "paper simülasyonu. Veri yenileme aralığı güncelleme sıklığını belirler.",
             UiTextKey.SECURE_SIGN_OUT to "GÜVENLİ ÇIKIŞ",
             UiTextKey.MINUTE_1 to "1 dk",
             UiTextKey.MINUTES_5 to "5 dk",

@@ -39,6 +39,12 @@ internal object OrderHolds : Table("order_holds") {
         override val primaryKey = PrimaryKey(orderId)
     }
 
+internal object OrderHoldAliases : Table("order_hold_aliases") {
+    val orderId = varchar("order_id", 64)
+    val holdOrderId = varchar("hold_order_id", 64)
+    override val primaryKey = PrimaryKey(orderId)
+}
+
 internal object Positions : Table("positions") {
         val userId = varchar("user_id", 64)
         val symbol = varchar("symbol", 32)

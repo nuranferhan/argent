@@ -18,26 +18,37 @@ internal fun SharedPricePlot(
     lineColor: Color,
     gridColor: Color,
     fillColor: Color? = null,
+    overlays: List<PriceOverlay> = emptyList(),
 ) {
     val pointSnapshot = points.toList()
-    val scale = remember(pointSnapshot) { ChartGeometry.scale(pointSnapshot) }
+    val overlaySnapshot = overlays.map { it.points.toList() to it.color }
+    val allValues = pointSnapshot + overlaySnapshot.flatMap { (values, _) -> values.filter(Float::isFinite) }
+    val scale = remember(allValues) { ChartGeometry.scale(allValues) }
+    val finiteValues = allValues.filter(Float::isFinite)
+    val min = finiteValues.minOrNull() ?: 0f
+    val max = finiteValues.maxOrNull() ?: min
+    val padding = ((max - min) * 0.08f).coerceAtLeast(kotlin.math.abs(max) * 0.0005f).coerceAtLeast(0.01f)
+    val low = min - padding
+    val spread = (max + padding - low).coerceAtLeast(0.000001f)
     Canvas(modifier) {
         repeat(scale.axisValues.size) { index ->
             val y = size.height * index / (scale.axisValues.size - 1).coerceAtLeast(1)
             drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
         }
-        when (scale.normalized.size) {
+        val mainValues = pointSnapshot.filter(Float::isFinite)
+        fun yFor(value: Float): Float = size.height * (1f - ((value - low) / spread).coerceIn(0f, 1f))
+        when (mainValues.size) {
             0 -> Unit
             1 -> {
-                val y = size.height * (1f - scale.normalized.single())
+                val y = yFor(mainValues.single())
                 drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.5f)
             }
             else -> {
                 val line = Path()
                 val area = Path()
-                scale.normalized.forEachIndexed { index, value ->
-                    val x = size.width * index / (scale.normalized.size - 1)
-                    val y = size.height * (1f - value)
+                mainValues.forEachIndexed { index, value ->
+                    val x = size.width * index / (mainValues.size - 1)
+                    val y = yFor(value)
                     if (index == 0) {
                         line.moveTo(x, y)
                         area.moveTo(x, size.height)
@@ -55,5 +66,33 @@ internal fun SharedPricePlot(
                 drawPath(line, lineColor, style = Stroke(width = 2.5f))
             }
         }
+        overlaySnapshot.forEach { (values, color) ->
+            val line = Path()
+            var started = false
+            val finiteCount = values.count(Float::isFinite)
+            if (finiteCount == 1) {
+                val value = values.firstOrNull(Float::isFinite) ?: return@forEach
+                val y = yFor(value)
+                drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
+            } else if (finiteCount > 1) {
+                values.forEachIndexed { index, value ->
+                    if (value.isFinite()) {
+                        val x = size.width * index / (values.size - 1).coerceAtLeast(1)
+                        val y = yFor(value)
+                        if (!started) {
+                            line.moveTo(x, y)
+                            started = true
+                        } else {
+                            line.lineTo(x, y)
+                        }
+                    } else {
+                        started = false
+                    }
+                }
+                drawPath(line, color, style = Stroke(width = 1.5f))
+            }
+        }
     }
 }
+
+internal data class PriceOverlay(val points: List<Float>, val color: Color)

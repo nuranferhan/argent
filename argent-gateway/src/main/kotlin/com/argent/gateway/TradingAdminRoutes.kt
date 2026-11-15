@@ -10,6 +10,7 @@ import com.argent.gateway.api.LedgerReconciliationResponse
 import com.argent.gateway.api.MarketMakerActionResponse
 import com.argent.gateway.api.MarketMakerStatusResponse
 import com.argent.gateway.api.PlaceOrderRequest
+import com.argent.gateway.api.PlaceOcoRequest
 import com.argent.gateway.api.ReplayResponse
 import com.argent.gateway.api.TradeInfo
 import com.argent.gateway.auth.TenantRole
@@ -27,6 +28,10 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import org.slf4j.LoggerFactory
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data class SimulationSwitchRequest(val market: String, val enabled: Boolean)
 
 internal fun io.ktor.server.routing.Route.registerTradingAdminRoutes(ctx: GatewayRouteContext) {
     with(ctx) {
@@ -72,6 +77,9 @@ internal fun io.ktor.server.routing.Route.registerTradingAdminRoutes(ctx: Gatewa
                 require(!effective.clientOrderId.isNullOrBlank() && effective.clientOrderId.length <= 128) {
                     "Provide an Idempotency-Key or clientOrderId between 1 and 128 characters"
                 }
+                contestMarketRuleViolation(ctx, p.accountId, effective.symbol)?.let {
+                    return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse(it))
+                }
                 val result =
                     trading.withAccountLock(p.accountId) {
                         val current = auth.tenantAccess(p.userId, p.tenantId)
@@ -81,7 +89,35 @@ internal fun io.ktor.server.routing.Route.registerTradingAdminRoutes(ctx: Gatewa
                             trading.placeOrder(p.accountId, effective)
                         }
                     } ?: return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("Tenant trading permission is no longer active"))
+                ctx.gamification().recordActivity(p.userId)
                 call.respond(result)
+            }
+            post("/api/v1/orders/oco") {
+                if (!engine.isHealthy()) {
+                    return@post call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse("Matching is paused after an internal failure"))
+                }
+                val p = call.requireArgentPrincipal()
+                if (p.tenantRole !in setOf(TenantRole.OWNER, TenantRole.ADMIN, TenantRole.TRADER)) {
+                    return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("Trading permission required"))
+                }
+                val req = call.receive<PlaceOcoRequest>()
+                val headerKey = call.request.header("Idempotency-Key")
+                require(headerKey.isNullOrBlank() || req.clientOrderId.isNullOrBlank() || headerKey == req.clientOrderId) {
+                    "Idempotency-Key must match clientOrderId when both are provided"
+                }
+                val effective = if (req.clientOrderId.isNullOrBlank() && !headerKey.isNullOrBlank()) req.copy(clientOrderId = headerKey) else req
+                require(!effective.clientOrderId.isNullOrBlank() && effective.clientOrderId.length <= 128) {
+                    "Provide an Idempotency-Key or clientOrderId between 1 and 128 characters"
+                }
+                contestMarketRuleViolation(ctx, p.accountId, effective.symbol)?.let {
+                    return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse(it))
+                }
+                val result = trading.withAccountLock(p.accountId) {
+                    val current = auth.tenantAccess(p.userId, p.tenantId)
+                    if (current == null || current.accountId != p.accountId || current.role !in setOf(TenantRole.OWNER, TenantRole.ADMIN, TenantRole.TRADER)) null
+                    else trading.placeOco(p.accountId, effective)
+                } ?: return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("Tenant trading permission is no longer active"))
+                call.respond(HttpStatusCode.Created, result)
             }
             delete("/api/v1/orders/{orderId}") {
                 if (!engine.isHealthy()) {
@@ -302,6 +338,22 @@ internal fun io.ktor.server.routing.Route.registerTradingAdminRoutes(ctx: Gatewa
                     )
                 }
                 call.respond(market.bistHistoricalReplayStatus() ?: mapOf("state" to "IDLE"))
+            }
+            get("/api/v1/admin/market-data/simulations") {
+                val p = call.requireArgentPrincipal()
+                if (p.role != UserRole.ADMIN.name) return@get call.respond(HttpStatusCode.Forbidden, ErrorResponse("Admin only"))
+                call.respond(market.simulationStatus())
+            }
+            post("/api/v1/admin/market-data/simulations") {
+                val p = call.requireArgentPrincipal()
+                if (p.role != UserRole.ADMIN.name) return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("Admin only"))
+                val request = call.receive<SimulationSwitchRequest>()
+                try {
+                    market.setSimulationEnabled(request.market, request.enabled)
+                    call.respond(market.simulationStatus())
+                } catch (failure: IllegalArgumentException) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse(failure.message ?: "Invalid market"))
+                }
             }
             get("/api/v1/admin/market-maker") {
                 val p = call.requireArgentPrincipal()

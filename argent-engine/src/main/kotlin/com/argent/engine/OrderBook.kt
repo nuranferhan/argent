@@ -36,7 +36,7 @@ class OrderBook(val symbol: String) {
         undoLog: MutableList<() -> Unit>? = null,
     ): MatchResult {
         val limitPrice = aggressiveLimit(order)
-        if (order.type != OrderType.MARKET && order.price == null) {
+        if (order.type != OrderType.MARKET && order.type != OrderType.STOP && order.price == null) {
             return MatchResult(
                 trades = emptyList(),
                 order = order.copy(status = OrderStatus.REJECTED, updatedAt = now()),
@@ -156,7 +156,8 @@ class OrderBook(val symbol: String) {
             }
         }
 
-        val rest = remaining > BigDecimal.ZERO && order.type == OrderType.LIMIT
+        val restsOnBook = order.type == OrderType.LIMIT || (order.type == OrderType.STOP_LIMIT && order.triggered)
+        val rest = remaining > BigDecimal.ZERO && restsOnBook
         val status =
             when {
                 filled.compareTo(BigDecimal.ZERO) == 0 && rest -> OrderStatus.ACCEPTED
@@ -313,6 +314,9 @@ class OrderBook(val symbol: String) {
     private fun aggressiveLimit(order: Order): BigDecimal =
         when (order.type) {
             OrderType.MARKET ->
+                order.price?.let(::BigDecimal)
+                    ?: if (order.side == OrderSide.BUY) MAX_PRICE else MIN_PRICE
+            OrderType.STOP ->
                 order.price?.let(::BigDecimal)
                     ?: if (order.side == OrderSide.BUY) MAX_PRICE else MIN_PRICE
             else -> order.priceBd()

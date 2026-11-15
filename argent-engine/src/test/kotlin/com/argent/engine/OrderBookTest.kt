@@ -102,6 +102,73 @@ class OrderBookTest : FunSpec({
         book.bestAsk() shouldBe null
     }
 
+    test("triggered stop-limit rests at its limit price") {
+        val book = OrderBook("THYAO")
+        val result = book.match(
+            Order(
+                userId = "buyer",
+                symbol = "THYAO",
+                side = OrderSide.BUY,
+                type = OrderType.STOP_LIMIT,
+                price = "310",
+                stopPrice = "300",
+                triggered = true,
+                quantity = "2",
+            ),
+        )
+
+        result.order.status shouldBe OrderStatus.ACCEPTED
+        book.bestBid() shouldBe BigDecimal("310")
+    }
+
+    test("untriggered stop-limit cannot enter the visible order book") {
+        val book = OrderBook("THYAO")
+        val result = book.match(
+            Order(
+                userId = "buyer",
+                symbol = "THYAO",
+                side = OrderSide.BUY,
+                type = OrderType.STOP_LIMIT,
+                price = "310",
+                stopPrice = "300",
+                quantity = "2",
+            ),
+        )
+
+        result.order.status shouldBe OrderStatus.CANCELLED
+        book.bestBid() shouldBe null
+    }
+
+    test("triggered stop executes only up to its protected buy price") {
+        val book = OrderBook("THYAO")
+        book.match(
+            Order(
+                userId = "seller",
+                symbol = "THYAO",
+                side = OrderSide.SELL,
+                type = OrderType.LIMIT,
+                price = "310",
+                quantity = "2",
+            ),
+        )
+
+        val result = book.match(
+            Order(
+                userId = "buyer",
+                symbol = "THYAO",
+                side = OrderSide.BUY,
+                type = OrderType.STOP,
+                price = "315",
+                stopPrice = "300",
+                triggered = true,
+                quantity = "2",
+            ),
+        )
+
+        result.order.status shouldBe OrderStatus.FILLED
+        result.trades.single().price shouldBe "310"
+    }
+
     test("cancel removes order") {
         val book = OrderBook("ETHUSDT")
         val order =

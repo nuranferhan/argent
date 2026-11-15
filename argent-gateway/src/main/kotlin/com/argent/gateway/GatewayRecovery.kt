@@ -23,6 +23,7 @@ internal fun recoverGatewayState(
     trading: TradingService,
     engine: MatchingEngine,
 ) = runBlocking {
+    orders.reconcileConditionalGroups()
     val recoveryStartedAt = System.nanoTime()
     val pendingAtStartup = orders.findPending()
     val recoverySymbols = pendingAtStartup.mapTo(mutableSetOf()) { it.symbol }
@@ -74,6 +75,15 @@ internal fun recoverGatewayState(
                 "Order ${pending.id} remains pending after event replay; refusing startup",
             )
         }
+        if (
+            pending.triggered &&
+            pending.type in setOf(com.argent.common.domain.OrderType.STOP, com.argent.common.domain.OrderType.STOP_LIMIT, com.argent.common.domain.OrderType.TRAILING_STOP)
+        ) {
+            // The trigger was durably recorded, but the process may have stopped
+            // before the matching engine accepted the order. Retry after books restore.
+            log.info("Deferring triggered conditional order to post-replay recovery id={}", pending.id)
+            return@forEach
+        }
         log.error("Rejecting pending order without durable submission event id={}", pending.id)
         orders.save(pending.copy(status = OrderStatus.REJECTED))
         ledger.releaseRemainingHold(pending.id)
@@ -92,9 +102,19 @@ internal fun recoverGatewayState(
                     it.status in setOf(OrderStatus.ACCEPTED, OrderStatus.PARTIALLY_FILLED)
                 }
         ).distinctBy { it.id }
-    log.info("Recovering {} active orders", active.size)
-    active.forEach { engine.restore(it) }
+    val bookOrders = active.filterNot { it.type in setOf(com.argent.common.domain.OrderType.STOP, com.argent.common.domain.OrderType.STOP_LIMIT, com.argent.common.domain.OrderType.TRAILING_STOP) && !it.triggered }
+    log.info("Recovering {} active orders ({} waiting conditional orders stay off-book)", bookOrders.size, active.size - bookOrders.size)
+    bookOrders.forEach { engine.restore(it) }
+    orders.findPending()
+        .filter {
+            it.triggered &&
+                it.type in setOf(com.argent.common.domain.OrderType.STOP, com.argent.common.domain.OrderType.STOP_LIMIT, com.argent.common.domain.OrderType.TRAILING_STOP)
+        }.forEach { pending -> trading.recoverTriggeredConditional(pending) }
+    val snapshotOrders =
+        orders.findActive().filterNot {
+            it.type in setOf(com.argent.common.domain.OrderType.STOP, com.argent.common.domain.OrderType.STOP_LIMIT, com.argent.common.domain.OrderType.TRAILING_STOP) && !it.triggered
+        }
     (recoverySymbols + active.map { it.symbol }).forEach { symbol ->
-        eventStore.saveBookSnapshot(symbol, active.filter { it.symbol == symbol })
+        eventStore.saveBookSnapshot(symbol, snapshotOrders.filter { it.symbol == symbol })
     }
 }

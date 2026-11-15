@@ -6,8 +6,10 @@ import com.argent.engine.MatchingEngine
 import com.argent.gateway.api.ErrorResponse
 import com.argent.gateway.assistant.AssistantOrderDraftService
 import com.argent.gateway.assistant.AssistantPortfolioHistoryStore
+import com.argent.gateway.assistant.AssistantQuotaStore
 import com.argent.gateway.assistant.ReadOnlyAssistantService
 import com.argent.gateway.auth.AuthService
+import com.argent.gateway.auth.AccountEmailSender
 import com.argent.gateway.auth.GoogleIdentityService
 import com.argent.gateway.auth.TenantRole
 import com.argent.gateway.config.AppConfig
@@ -16,6 +18,7 @@ import com.argent.gateway.market.CandleStore
 import com.argent.gateway.market.DailyFxRatesService
 import com.argent.gateway.market.ExternalMarketDataService
 import com.argent.gateway.market.PriceAlertStore
+import com.argent.gateway.notification.OrderNotificationOutbox
 import com.argent.gateway.mm.LiquidityProvider
 import com.argent.gateway.mm.MarketMakerControlStore
 import com.argent.gateway.order.OrderRepository
@@ -84,6 +87,7 @@ private val json =
     }
 
 private class MissingAuthenticatedPrincipal : RuntimeException()
+private data class ContestBaselineCandidate(val contestId: String, val userId: String, val accountId: String, val startsAt: Long)
 
 internal fun ApplicationCall.requireArgentPrincipal(): ArgentPrincipal =
     principal<ArgentPrincipal>() ?: throw MissingAuthenticatedPrincipal()
@@ -102,7 +106,9 @@ fun main() {
                 username = config.dbUser
                 password = config.dbPass
                 maximumPoolSize = 16
-                isAutoCommit = false
+                // Raw JDBC writers (gamification, contests, learning, watchlists) never call commit();
+                // Exposed opens its own transactions explicitly, so the pool default must be auto-commit.
+                isAutoCommit = true
             },
         )
     Flyway.configure()
@@ -116,14 +122,16 @@ fun main() {
     val database = Database.connect(ds)
     val broker = EventBroker(config.rabbitUrl).also { it.start() }
     val eventStore = PostgresEventStore(database).also { it.initSchema() }
+    val notificationOutbox = OrderNotificationOutbox(database, eventStore)
     val eventBus: (com.argent.common.events.DomainEvent) -> Unit = { e ->
         eventStore.append(e)
+        notificationOutbox.wakeUp()
         broker.publish(e)
     }
 
     val core = ArgentMatchingCore(ds, eventBus)
     val ledger = core.ledger
-    val auth = AuthService(database, config.jwtSecret).also { it.initSchema() }
+    val auth = AuthService(database, config.jwtSecret, jwtKeyId = config.jwtKeyId).also { it.initSchema() }
     val googleIdentity = GoogleIdentityService(config.googleOAuthClientIds)
     val orders = OrderRepository(database).also { it.initSchema() }
     val engine = core.matchingEngine
@@ -133,31 +141,87 @@ fun main() {
     val market =
         MarketDataService(
             feedMode = config.marketFeedMode,
-            istfinApiKey = config.istfinApiKey,
+            bistSimulationInitiallyEnabled = config.bistSimulationEnabled,
+            usSimulationInitiallyEnabled = config.usSimulationEnabled,
             candleSink = candleStore::persistClosed,
         ).also { it.start() }
     val binanceTestnet = BinanceSpotTestnet(config.binanceSpotTestnetApiKey, config.binanceSpotTestnetSecret)
-    val risk = RiskService(ledger)
-    val dailyFxRates = DailyFxRatesService()
+    val risk = RiskService(ledger, maxPriceDeviationPct = config.maxOrderPriceDeviationPct)
+    val dailyFxRates = DailyFxRatesService(liveUsdtEnabled = config.marketFeedMode == com.argent.market.MarketFeedMode.BINANCE_PUBLIC)
 
     suspend fun portfolioSnapshot(
         accountId: String,
         prices: Map<String, java.math.BigDecimal>,
     ) = dailyFxRates.snapshot().let { fx -> risk.portfolio(accountId, prices, fx.usdPerCurrency, fx.date) }
     val assistant = ReadOnlyAssistantService.fromEnvironment()
+    val limiter = RedisRateLimiter(config.redisUrl)
+    val assistantDailyTokenBudget = System.getenv("ARGENT_AI_DAILY_TOKEN_BUDGET")?.toLongOrNull() ?: 50_000L
+    require(assistantDailyTokenBudget > 0) { "ARGENT_AI_DAILY_TOKEN_BUDGET must be positive" }
+    val assistantQuota = AssistantQuotaStore(database, assistantDailyTokenBudget, limiter).also { it.initSchema() }
     val assistantOrderDrafts = AssistantOrderDraftService()
-    val externalMarketData = ExternalMarketDataService(System.getenv("FINNHUB_API_KEY")?.takeIf(String::isNotBlank))
+    val externalMarketData = ExternalMarketDataService(market)
     val priceAlertStore = PriceAlertStore(database).also { it.initSchema() }
     val assistantPortfolioHistory = AssistantPortfolioHistoryStore(database).also { it.initSchema() }
     val prometheus = PrometheusMeterRegistry(PrometheusConfig.DEFAULT)
     val trading = TradingService(engine, ledger, risk, orders, market, prometheus)
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    appScope.launch {
+        market.tickers.collect { update ->
+            runCatching {
+                notificationOutbox.observeWatchlistPrice(update.symbol, java.math.BigDecimal(update.price), System.currentTimeMillis())
+            }.onFailure { log.debug("Watchlist notification evaluation deferred symbol={}", update.symbol, it) }
+            runCatching { trading.evaluateConditionalOrders(update.symbol, java.math.BigDecimal(update.price)) }
+                .onFailure { log.warn("Conditional order evaluation deferred symbol={}", update.symbol, it) }
+        }
+    }
+    priceAlertStore.onTriggered { alert -> notificationOutbox.enqueueAppNotification(alert.userId, "price_alerts", alert.id) }
+    notificationOutbox.start(appScope)
+    appScope.launch {
+        while (true) {
+            val now = System.currentTimeMillis()
+            try {
+                val pendingEntries = ds.connection.use { connection ->
+                    connection.prepareStatement("""
+                        SELECT e.contest_id::text,e.user_id,e.account_id,c.starts_at
+                        FROM paper_contest_entries e JOIN paper_contests c ON c.id=e.contest_id
+                        WHERE e.baseline_status='WAITING' AND c.starts_at<=? AND c.ends_at>?
+                        ORDER BY c.starts_at,e.joined_at
+                    """.trimIndent()).use { statement ->
+                        statement.setLong(1, now); statement.setLong(2, now)
+                        statement.executeQuery().use { rows -> buildList {
+                            while (rows.next()) add(ContestBaselineCandidate(rows.getString(1), rows.getString(2), rows.getString(3), rows.getLong(4)))
+                        } }
+                    }
+                }
+                if (pendingEntries.isNotEmpty()) {
+                    val prices = market.allLastPrices()
+                    pendingEntries.forEach { entry ->
+                        val equity = runCatching {
+                            portfolioSnapshot(entry.accountId, prices).usdValuation
+                                ?.takeIf { it.complete }?.equity?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
+                        }.getOrNull()
+                        if (equity != null) {
+                            val captured = ds.connection.use { connection -> connection.prepareStatement("UPDATE paper_contest_entries SET baseline_usd=?,baseline_status='READY' WHERE contest_id=?::uuid AND user_id=? AND baseline_status='WAITING'").use { statement ->
+                                statement.setBigDecimal(1, equity); statement.setString(2, entry.contestId); statement.setString(3, entry.userId); statement.executeUpdate() > 0
+                            } }
+                            if (captured) notificationOutbox.enqueueAppNotification(entry.userId, "contest_updates", entry.contestId)
+                        } else if (now > entry.startsAt + 120_000L) {
+                            ds.connection.use { connection -> connection.prepareStatement("UPDATE paper_contest_entries SET baseline_status='MISSED' WHERE contest_id=?::uuid AND user_id=? AND baseline_status='WAITING'").use { statement ->
+                                statement.setString(1, entry.contestId); statement.setString(2, entry.userId); statement.executeUpdate()
+                            } }
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                log.warn("Contest baseline snapshots deferred; rankings only include captured start values", error)
+            }
+            delay(5.seconds)
+        }
+    }
     startInstrumentMaintenance(appScope, instrumentCatalog, trading, ledger)
-    val limiter = RedisRateLimiter(config.redisUrl)
     val clientAddressResolver = ClientAddressResolver(config.trustedProxyCidrs)
     startCandleRetention(appScope, candleStore)
-    if (externalMarketData.status().configured) {
-        appScope.launch {
+    appScope.launch {
             while (true) {
                 priceAlertStore.activeSymbols().forEach { symbol ->
                     runCatching {
@@ -167,7 +231,6 @@ fun main() {
                 }
                 delay(60_000)
             }
-        }
     }
     val binanceTestnetExecution =
         BinanceTestnetExecutionService(
@@ -194,7 +257,17 @@ fun main() {
         if (mm != null) {
             val controlStore = MarketMakerControlStore(database).also { it.initSchema() }
             liquidityProvider =
-                LiquidityProvider(mm.id, trading, engine, market, orders, ledger, appScope, controlStore).also {
+                LiquidityProvider(
+                    mm.id,
+                    trading,
+                    engine,
+                    market,
+                    orders,
+                    ledger,
+                    appScope,
+                    controlStore,
+                    crowdUserIds = (1..CROWD_BOT_COUNT).mapNotNull { auth.findByEmail(crowdBotEmail(it))?.id },
+                ).also {
                     it.start()
                 }
             log.info("Liquidity provider started id={}", mm.id)
@@ -211,10 +284,12 @@ fun main() {
             auth = auth,
             externalMarketData = externalMarketData,
             priceAlertStore = priceAlertStore,
+            notificationOutbox = notificationOutbox,
             trading = trading,
             portfolioSnapshot = { accountId, prices -> portfolioSnapshot(accountId, prices) },
             market = market,
             assistant = assistant,
+            assistantQuota = assistantQuota,
             assistantPortfolioHistory = assistantPortfolioHistory,
             assistantOrderDrafts = assistantOrderDrafts,
             orders = orders,
@@ -228,6 +303,8 @@ fun main() {
             liquidityProvider = liquidityProvider,
             json = json,
         )
+
+    startContestFinalizer(appScope, routeContext)
 
     val server =
         embeddedServer(Netty, port = config.port, host = config.bindHost) {
@@ -306,8 +383,12 @@ fun main() {
                     )
                 val (bucket, requestLimit) =
                     when (path) {
-                        "/api/v1/auth/login" -> "auth:login" to 10
-                        "/api/v1/auth/register" -> "auth:register" to 5
+                        // Account/device buckets apply in the route. This IP bucket is deliberately
+                        // looser for households and carrier-grade NAT users behind shared addresses.
+                        "/api/v1/auth/login" -> "auth:login" to 60
+                        "/api/v1/auth/register" -> "auth:register" to 10
+                        "/api/v1/auth/password/forgot" -> "auth:password-forgot" to 5
+                        "/api/v1/auth/account-deletion/request" -> "auth:account-deletion" to 3
                         "/api/v1/auth/google/nonce" -> "auth:google-nonce" to 10
                         "/api/v1/auth/google" -> "auth:google" to 10
                         "/api/v1/auth/register/invitation" -> "auth:invitation" to 10
@@ -340,11 +421,17 @@ fun main() {
                     config = config,
                     auth = auth,
                     googleIdentity = googleIdentity,
+                    emailSender = AccountEmailSender(config),
+                    limiter = limiter,
                     seedPublicPaperBalance = { userId -> seedPublicPaperBalance(ledger, userId) },
                     seedBalanceForTrader = { accessToken -> seedBalanceForPublicTrader(ledger, accessToken) },
                 )
 
                 registerAccountRoutes(routeContext)
+                registerPhaseFourRoutes(routeContext)
+                registerContestRoutes(routeContext)
+                registerProfileRoutes(routeContext)
+                registerLearningRoutes(routeContext)
                 registerInstrumentAdminRoutes(routeContext)
                 registerTradingAdminRoutes(routeContext)
 

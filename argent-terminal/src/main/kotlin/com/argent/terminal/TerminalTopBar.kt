@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,8 +60,10 @@ internal fun TopBar(
     onMeChanged: (MeResponse) -> Unit,
     onWorkspaceClosed: () -> Unit,
     onSettings: () -> Unit,
+    onExplore: (String) -> Unit,
 ) {
     var workspaceOpen by remember { mutableStateOf(false) }
+    var exploreOpen by remember { mutableStateOf(false) }
     var lastTestnetOrder by remember { mutableStateOf<BinanceTestnetOrderDto?>(null) }
     val loginRequiredMessage = guestLoginMessage()
     Row(
@@ -112,6 +116,22 @@ internal fun TopBar(
             overflow = TextOverflow.Ellipsis,
         )
         TextButton(onClick = onSettings) { Text("Ayarlar", color = ArgentGold) }
+        Box {
+            TextButton(onClick = { exploreOpen = true }) { Text(if (LocalUiLanguage.current == "en") "Explore" else "Keşfet", color = ArgentGold) }
+            DropdownMenu(expanded = exploreOpen, onDismissRequest = { exploreOpen = false }) {
+                listOf("analysis", "reports", "community", "learn", "market_tools").forEach { destination ->
+                    val en = LocalUiLanguage.current == "en"
+                    val label = when (destination) {
+                        "analysis" -> if (en) "Analysis" else "Analiz"
+                        "reports" -> if (en) "Reports" else "Raporlar"
+                        "community" -> if (en) "Community" else "Topluluk"
+                        "learn" -> if (en) "Learn" else "Öğren"
+                        else -> if (en) "Market tools" else "Piyasa araçları"
+                    }
+                    DropdownMenuItem(text = { Text(label) }, onClick = { exploreOpen = false; onExplore(destination) })
+                }
+            }
+        }
         TextButton(onClick = {
             if (guestMode) onFlash(loginRequiredMessage) else workspaceOpen = true
         }) { Text(if (LocalUiLanguage.current == "en") "Workspace" else "Çalışma alanı", color = ArgentGold) }

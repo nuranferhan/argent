@@ -3,11 +3,14 @@ package com.argent.gateway.auth
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import org.jetbrains.exposed.sql.Database
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.update
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
+import org.jetbrains.exposed.sql.deleteWhere
 import java.time.Instant
 import java.util.Date
 import java.util.UUID
@@ -41,15 +44,17 @@ data class UserAccount(
 class AuthService(
     private val db: Database,
     private val jwtSecret: String,
-    private val accessTtlMs: Long = 3_600_000L,
+    private val accessTtlMs: Long = 900_000L,
     private val refreshTtlMs: Long = 30L * 86_400_000,
+    private val jwtKeyId: String = "v1",
 ) {
     private val algorithm = Algorithm.HMAC256(jwtSecret)
+    private val lifecycle by lazy { AccountLifecycleService(db) }
 
     fun initSchema() = AuthSchemaInitializer(db).initSchema()
 
     private val credentials by lazy {
-        AuthCredentialService(db, ::issueTokens, ::defaultTenantId, ::hashToken)
+        AuthCredentialService(db, { userId, role, tenantId, deviceId -> issueTokens(userId, role, tenantId, deviceId = deviceId) }, ::defaultTenantId, ::hashToken)
     }
 
     fun register(
@@ -63,19 +68,70 @@ class AuthService(
         email: String,
         password: String,
         displayName: String,
-    ): AuthenticatedRegistration = credentials.registerPublic(email, password, displayName)
+        emailVerified: Boolean = false,
+    ): AuthenticatedRegistration = credentials.registerPublic(email, password, displayName, emailVerified)
 
-    fun loginWithGoogle(profile: GoogleProfile): FederatedLoginResult = credentials.loginWithGoogle(profile)
+    fun loginWithGoogle(profile: GoogleProfile, deviceId: String? = null, allowCreate: Boolean = true): FederatedLoginResult = credentials.loginWithGoogle(profile, deviceId, allowCreate)
 
     fun login(
         email: String,
         password: String,
-    ): TokenPair = credentials.login(email, password)
+        deviceId: String? = null,
+    ): TokenPair = credentials.login(email, password, deviceId)
 
     fun verifyPassword(
         userId: String,
         password: String,
     ): Boolean = credentials.verifyPassword(userId, password)
+
+    internal fun issueAccountActionLink(email: String, purpose: AccountActionPurpose): AccountActionLink? = lifecycle.issueLink(email, purpose)
+
+    fun verifyEmail(token: String): Boolean = lifecycle.verifyEmail(token)
+
+    fun resetPassword(token: String, newPassword: String): Boolean = lifecycle.resetPassword(token, newPassword)
+
+    fun deleteAccount(userId: String): Boolean = lifecycle.deleteAccount(userId)
+
+    fun deleteAccountByToken(token: String): Boolean = lifecycle.deleteByToken(token)
+
+    fun isEmailVerified(userId: String): Boolean = transaction(db) {
+        Users.selectAll().where { Users.id eq userId }.firstOrNull()?.let { it[Users.emailVerified] && it[Users.deletedAt] == null } ?: false
+    }
+
+    fun registerNotificationToken(userId: String, deviceId: String, token: String, provider: String = "FCM"): Boolean = transaction(db) {
+        require(deviceId.length in 8..128 && token.length in 20..4096 && provider == "FCM") {
+            "Invalid notification device token"
+        }
+        val now = System.currentTimeMillis()
+        val existing = DeviceNotificationTokens.selectAll()
+            .where { DeviceNotificationTokens.token eq token }
+            .firstOrNull()
+        if (existing == null) {
+            DeviceNotificationTokens.insert {
+                it[id] = UUID.randomUUID().toString()
+                it[DeviceNotificationTokens.userId] = userId
+                it[DeviceNotificationTokens.deviceId] = deviceId
+                it[DeviceNotificationTokens.provider] = provider
+                it[DeviceNotificationTokens.token] = token
+                it[createdAt] = now
+                it[updatedAt] = now
+            }
+        } else {
+            DeviceNotificationTokens.update({ DeviceNotificationTokens.id eq existing[DeviceNotificationTokens.id] }) {
+                it[DeviceNotificationTokens.userId] = userId
+                it[DeviceNotificationTokens.deviceId] = deviceId
+                it[DeviceNotificationTokens.provider] = provider
+                it[updatedAt] = now
+            }
+        }
+        true
+    }
+
+    fun removeNotificationToken(userId: String, deviceId: String): Int = transaction(db) {
+        DeviceNotificationTokens.deleteWhere {
+            (DeviceNotificationTokens.userId eq userId) and (DeviceNotificationTokens.deviceId eq deviceId)
+        }
+    }
 
     fun registerFromInvitation(
         email: String,
@@ -86,13 +142,19 @@ class AuthService(
 
     fun refresh(refreshToken: String): TokenPair {
         val hash = hashToken(refreshToken)
-        return transaction(db) {
+        val (pair, reused) = transaction(db) {
             val row =
                 RefreshTokens.selectAll()
-                    .where { (RefreshTokens.tokenHash eq hash) and (RefreshTokens.revoked eq false) }
-                    .firstOrNull() ?: throw IllegalArgumentException("Invalid refresh token")
+                    .where { RefreshTokens.tokenHash eq hash }
+                    .firstOrNull() ?: return@transaction null to false
+            if (row[RefreshTokens.revoked]) {
+                val family = row[RefreshTokens.familyId] ?: row[RefreshTokens.id]
+                RefreshTokens.update({ RefreshTokens.familyId eq family }) { it[revoked] = true }
+                return@transaction null to true
+            }
             if (row[RefreshTokens.expiresAt] < Instant.now().toEpochMilli()) {
-                throw IllegalArgumentException("Refresh token expired")
+                RefreshTokens.update({ RefreshTokens.id eq row[RefreshTokens.id] }) { it[revoked] = true }
+                return@transaction null to false
             }
             val revoked =
                 RefreshTokens.update(
@@ -100,12 +162,20 @@ class AuthService(
                 ) {
                     it[RefreshTokens.revoked] = true
                 }
-            if (revoked != 1) throw IllegalArgumentException("Invalid refresh token")
+            if (revoked != 1) return@transaction null to false
             val user = Users.selectAll().where { Users.id eq row[RefreshTokens.userId] }.first()
-            if (!user[Users.active]) throw IllegalArgumentException("Account disabled")
+            if (!user[Users.active] || user[Users.deletedAt] != null) return@transaction null to false
             val tenantId = row[RefreshTokens.tenantId] ?: defaultTenantId(user[Users.id])
-            issueTokens(user[Users.id], UserRole.valueOf(user[Users.role]), tenantId)
+            issueTokens(
+                user[Users.id],
+                UserRole.valueOf(user[Users.role]),
+                tenantId,
+                row[RefreshTokens.familyId] ?: row[RefreshTokens.id],
+                row[RefreshTokens.deviceId],
+            ) to false
         }
+        if (reused) throw IllegalArgumentException("Refresh token reuse detected; session family revoked")
+        return pair ?: throw IllegalArgumentException("Invalid or expired refresh token")
     }
 
     fun revokeRefreshToken(refreshToken: String): Boolean =
@@ -115,6 +185,36 @@ class AuthService(
                 it[RefreshTokens.revoked] = true
             } == 1
         }
+
+    fun revokeDeviceSessions(userId: String, deviceId: String): Int = transaction(db) {
+        RefreshTokens.update({
+            (RefreshTokens.userId eq userId) and
+                (RefreshTokens.deviceId eq deviceId) and
+                (RefreshTokens.revoked eq false)
+        }) { it[revoked] = true }
+    }
+
+    /** Returns true only the first time a device identifier is seen for this account. */
+    fun rememberDevice(userId: String, deviceId: String): Boolean = transaction(db) {
+        val now = System.currentTimeMillis()
+        val known = UserDevices.selectAll().where {
+            (UserDevices.userId eq userId) and (UserDevices.deviceId eq deviceId)
+        }.firstOrNull()
+        if (known == null) {
+            UserDevices.insert {
+                it[UserDevices.userId] = userId
+                it[UserDevices.deviceId] = deviceId
+                it[firstSeenAt] = now
+                it[lastSeenAt] = now
+            }
+            true
+        } else {
+            UserDevices.update({
+                (UserDevices.userId eq userId) and (UserDevices.deviceId eq deviceId)
+            }) { it[lastSeenAt] = now }
+            false
+        }
+    }
 
     fun getUser(userId: String): UserAccount? =
         transaction(db) {
@@ -230,11 +330,14 @@ class AuthService(
         userId: String,
         role: UserRole,
         tenantId: String,
+        familyId: String = UUID.randomUUID().toString(),
+        deviceId: String? = null,
     ): TokenPair {
         val tenantAccessRecord = tenantAccess(userId, tenantId) ?: throw IllegalArgumentException("Tenant membership required")
         val now = System.currentTimeMillis()
         val access =
             JWT.create()
+                .withKeyId(jwtKeyId)
                 .withSubject(userId)
                 .withClaim("userId", userId)
                 .withClaim("role", role.name)
@@ -253,6 +356,8 @@ class AuthService(
             it[tokenHash] = hashToken(refreshRaw)
             it[expiresAt] = now + refreshTtlMs
             it[revoked] = false
+            it[RefreshTokens.familyId] = familyId
+            it[RefreshTokens.deviceId] = deviceId
             it[createdAt] = now
         }
         return TokenPair(access, refreshRaw, accessTtlMs / 1000)

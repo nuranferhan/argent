@@ -25,6 +25,11 @@ suspend fun ArgentApi.fills(): List<TradeDto> = get("/api/v1/fills")
 
 suspend fun ArgentApi.assistantStatus(): AssistantStatusDto = get("/api/v1/assistant/status")
 
+suspend fun ArgentApi.assistantQuota(): AssistantQuotaDto = get("/api/v1/assistant/quota")
+
+suspend fun ArgentApi.setAssistantConsent(accepted: Boolean): AssistantQuotaDto =
+    post("/api/v1/assistant/consent", AssistantConsentRequestDto(accepted))
+
 suspend fun ArgentApi.assistantAlerts(symbol: String): AssistantAlertsDto =
     get(
         "/api/v1/assistant/alerts?symbol=$symbol",
@@ -62,16 +67,32 @@ suspend fun ArgentApi.placeOrder(
     quantity: String,
     price: String?,
     clientOrderId: String?,
+    stopPrice: String? = null,
+    trailPercent: String? = null,
 ): OrderResultDto {
     val response =
         client.post("$baseUrl/api/v1/orders") {
             contentType(ContentType.Application.Json)
             token?.let { header("Authorization", "Bearer $it") }
             clientOrderId?.let { header("Idempotency-Key", it) }
-            setBody(PlaceOrderRequest(symbol, side, type, price, quantity, clientOrderId))
+            setBody(PlaceOrderRequest(symbol, side, type, price, quantity, clientOrderId, stopPrice, trailPercent))
         }
     if (!response.status.isSuccess() && response.status == HttpStatusCode.Unauthorized && refreshSession()) {
-        return placeOrder(symbol, side, type, quantity, price, clientOrderId)
+        return placeOrder(symbol, side, type, quantity, price, clientOrderId, stopPrice, trailPercent)
+    }
+    if (!response.status.isSuccess()) fail(response.bodyAsText())
+    return response.body()
+}
+
+suspend fun ArgentApi.placeOcoOrder(request: OcoOrderRequestDto): OcoOrderDto {
+    val response = client.post("$baseUrl/api/v1/orders/oco") {
+        contentType(ContentType.Application.Json)
+        token?.let { header("Authorization", "Bearer $it") }
+        header("Idempotency-Key", request.clientOrderId)
+        setBody(request)
+    }
+    if (!response.status.isSuccess() && response.status == HttpStatusCode.Unauthorized && refreshSession()) {
+        return placeOcoOrder(request)
     }
     if (!response.status.isSuccess()) fail(response.bodyAsText())
     return response.body()

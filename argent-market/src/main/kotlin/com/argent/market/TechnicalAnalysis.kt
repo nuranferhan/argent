@@ -12,6 +12,13 @@ data class TechnicalAnalysisSnapshot(
     val currentPrice: String? = null,
     val sma20: String? = null,
     val sma50: String? = null,
+    val ema12: String? = null,
+    val ema26: String? = null,
+    val macd: String? = null,
+    val macdSignal: String? = null,
+    val bollingerUpper20: String? = null,
+    val bollingerLower20: String? = null,
+    val vwap: String? = null,
     val rsi14: String? = null,
     val change20Pct: String? = null,
     val support30: String? = null,
@@ -37,6 +44,17 @@ object TechnicalAnalysis {
         val current = latest.second
         val sma20 = average(values, 20)
         val sma50 = average(values, 50)
+        val ema12 = ema(values, 12)
+        val ema26 = ema(values, 26)
+        val macdSeries = values.indices.mapNotNull { index ->
+            val prefix = values.take(index + 1)
+            val fast = ema(prefix, 12); val slow = ema(prefix, 26)
+            if (fast != null && slow != null) fast.subtract(slow) else null
+        }
+        val macd = macdSeries.lastOrNull()
+        val macdSignal = ema(macdSeries, 9)
+        val bollinger = bollinger(values, 20)
+        val vwap = intervalVwap(samples)
         val rsi = rsi14(values)
         val change =
             if (values.size >= 21) {
@@ -64,6 +82,13 @@ object TechnicalAnalysis {
             currentPrice = format(current, instrument.priceScale),
             sma20 = sma20?.let { format(it, instrument.priceScale) },
             sma50 = sma50?.let { format(it, instrument.priceScale) },
+            ema12 = ema12?.let { format(it, instrument.priceScale) },
+            ema26 = ema26?.let { format(it, instrument.priceScale) },
+            macd = macd?.let { format(it, instrument.priceScale) },
+            macdSignal = macdSignal?.let { format(it, instrument.priceScale) },
+            bollingerUpper20 = bollinger?.first?.let { format(it, instrument.priceScale) },
+            bollingerLower20 = bollinger?.second?.let { format(it, instrument.priceScale) },
+            vwap = vwap?.let { format(it, instrument.priceScale) },
             rsi14 = rsi?.setScale(1, RoundingMode.HALF_UP)?.toPlainString(),
             change20Pct = change?.setScale(2, RoundingMode.HALF_UP)?.toPlainString(),
             support30 = recent.minOrNull()?.let { format(it, instrument.priceScale) },
@@ -75,6 +100,17 @@ object TechnicalAnalysis {
         )
     }
 
+    private fun intervalVwap(samples: List<Pair<TickerUpdate, BigDecimal>>): BigDecimal? {
+        var priceVolume = BigDecimal.ZERO
+        var volumeTotal = BigDecimal.ZERO
+        samples.forEach { (update, price) ->
+            val volume = update.intervalVolume?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return@forEach
+            priceVolume += price.multiply(volume)
+            volumeTotal += volume
+        }
+        return if (volumeTotal.signum() > 0) priceVolume.divide(volumeTotal, 12, RoundingMode.HALF_UP) else null
+    }
+
     private fun average(
         values: List<BigDecimal>,
         period: Int,
@@ -84,6 +120,28 @@ object TechnicalAnalysis {
         return window.fold(BigDecimal.ZERO) { sum, value -> sum.add(value) }
             .divide(BigDecimal(period), 12, RoundingMode.HALF_UP)
     }
+
+    private fun ema(values: List<BigDecimal>, period: Int): BigDecimal? {
+        if (values.size < period) return null
+        val multiplier = BigDecimal("2").divide(BigDecimal(period + 1), 16, RoundingMode.HALF_UP)
+        return values.drop(period).fold(values.take(period).averageBd()) { previous, price ->
+            price.subtract(previous).multiply(multiplier).add(previous)
+        }
+    }
+
+    private fun bollinger(values: List<BigDecimal>, period: Int): Pair<BigDecimal, BigDecimal>? {
+        if (values.size < period) return null
+        val window = values.takeLast(period)
+        val mean = window.averageBd()
+        val variance = window.fold(BigDecimal.ZERO) { acc, value -> acc + (value - mean).pow(2) }
+            .divide(BigDecimal(period), 16, RoundingMode.HALF_UP)
+        val deviation = variance.toDouble().let { kotlin.math.sqrt(it) }.toBigDecimal()
+        val band = deviation.multiply(BigDecimal("2"))
+        return (mean + band) to (mean - band)
+    }
+
+    private fun List<BigDecimal>.averageBd(): BigDecimal = fold(BigDecimal.ZERO, BigDecimal::add)
+        .divide(BigDecimal(size), 16, RoundingMode.HALF_UP)
 
     private fun rsi14(values: List<BigDecimal>): BigDecimal? {
         if (values.size < 15) return null

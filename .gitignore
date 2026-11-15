@@ -16,6 +16,9 @@ local.properties
 .env
 .env.*
 !.env.example
+**/google-services.json
+*service-account*.json
+*serviceaccount*.json
 backups/
 docs/ticker-soak-summary.json
 *.hprof

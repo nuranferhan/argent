@@ -93,6 +93,7 @@ internal fun ExternalMarketsTab(
     var selected by remember { mutableStateOf("AAPL") }
     var threshold by remember { mutableStateOf("") }
     var direction by remember { mutableStateOf("ABOVE") }
+    val showOriginal = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     val refresh: suspend () -> Unit = {
         loadingExternalData = true
         try {
@@ -112,7 +113,7 @@ internal fun ExternalMarketsTab(
                                     async { runCatching { api.nasdaqQuote(symbol) } }
                                 }.awaitAll()
                             }
-                        val newsJob = async { runCatching { api.marketNews() } }
+                        val newsJob = async { runCatching { api.marketNews(language) } }
                         quotesJob.await() to newsJob.await()
                     }
                 val receivedQuotes =
@@ -153,29 +154,33 @@ internal fun ExternalMarketsTab(
             ) {
                 Column {
                     Text(
-                        "NASDAQ · GERÇEK PİYASA REFERANSI",
+                        if (language == "en") "US EQUITIES · SIMULATED" else "ABD HİSSELERİ · SİMÜLE",
                         color = ArgentGold,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
                     )
                     Text(
-                        if (provider?.configured == true) "Finnhub · API anahtarı bağlı; veri erişimi sağlayıcı hesabına bağlı" else "Gerçek veri kaynağı henüz yapılandırılmadı",
+                        if (provider?.configured == true) {
+                            if (language == "en") "ARGENT paper prices · official RSS news" else "ARGENT paper fiyatları · resmî RSS haberleri"
+                        } else {
+                            if (language == "en") "Market data is unavailable" else "Piyasa verisi kullanılamıyor"
+                        },
                         color = ArgentMuted,
                         fontSize = 10.sp,
                     )
                 }
-                Text("Otomatik · ${refreshSeconds / 60} dk", color = ArgentMuted, fontSize = 9.sp)
+                Text(if (language == "en") "Auto · ${refreshSeconds}s" else "Otomatik · ${refreshSeconds} sn", color = ArgentMuted, fontSize = 9.sp)
             }
             if (loadingExternalData) {
                 Text(
-                    "Finnhub kotasyonları ve haber akışı yükleniyor…",
+                    if (language == "en") "Loading quotes and headlines…" else "Kotasyonlar ve haber başlıkları yükleniyor…",
                     color = ArgentMuted,
                     fontSize = 10.sp,
                 )
             }
             if (provider?.configured == false) {
                 Text(
-                    "FINNHUB_API_KEY ekleyince hesabınızın kapsamındaki Nasdaq referans fiyatları ve haber akışı açılır. Demo fiyatı gösterilmiyor.",
+                    if (language == "en") "US quotes are simulated and can be disabled by an administrator." else "ABD kotasyonları simüledir ve yönetici tarafından kapatılabilir.",
                     color = ArgentSilver,
                     fontSize = 10.sp,
                     lineHeight = 14.sp,
@@ -183,7 +188,7 @@ internal fun ExternalMarketsTab(
             }
             if (provider?.configured == true && feedError != null) {
                 Text(
-                    "Gerçek veri alınamadı: $feedError",
+                    (if (language == "en") "Market data unavailable: " else "Piyasa verisi alınamadı: ") + feedError,
                     color = ArgentRed,
                     fontSize = 10.sp,
                     maxLines = 2,
@@ -222,7 +227,7 @@ internal fun ExternalMarketsTab(
                                 )
                                 Text("${q.changePercent ?: "—"}%", color = ArgentMuted, fontSize = 9.sp)
                                 Text(
-                                    "Finnhub · ${java.text.SimpleDateFormat(
+                                    "${if (language == "en") "Simulated" else "Simüle"} · ${java.text.SimpleDateFormat(
                                         "HH:mm",
                                         Locale.getDefault(),
                                     ).format(java.util.Date(q.timestamp))}",
@@ -285,7 +290,7 @@ internal fun ExternalMarketsTab(
                                         )
                                     }
                             }
-                        }, enabled = threshold.toBigDecimalOrNull()?.signum() == 1) { Text("KUR") }
+                        }, enabled = threshold.toBigDecimalOrNull()?.signum() == 1) { Text(if (language == "en") "CREATE" else "KUR") }
                     }
                     alerts.forEach { alert ->
                         Row(
@@ -307,16 +312,16 @@ internal fun ExternalMarketsTab(
                                         onFlash(if (language == "en") "Could not delete alert" else "Alarm silinemedi")
                                     }
                                 }
-                            }) { Text("Sil", color = ArgentRed, fontSize = 10.sp) }
+                            }) { Text(if (language == "en") "Delete" else "Sil", color = ArgentRed, fontSize = 10.sp) }
                         }
                     }
                 }
             }
-            item { Text("PİYASA HABERLERİ", color = ArgentGold, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+            item { Text(if (language == "en") "MARKET NEWS" else "PİYASA HABERLERİ", color = ArgentGold, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
             if (!loadingExternalData && news.isEmpty()) {
                 item {
                     Text(
-                        "Haber alınamadı veya sağlayıcı boş liste döndürdü.",
+                        if (language == "en") "No headlines are currently available." else "Şu anda haber başlığı bulunmuyor.",
                         color = if (feedError != null) ArgentRed else ArgentMuted,
                         fontSize = 10.sp,
                     )
@@ -338,23 +343,42 @@ internal fun ExternalMarketsTab(
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        NewsThumbnail(api, item.imageUrl, Modifier.width(92.dp).height(60.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Surface(color = ArgentPanelAlt, shape = RoundedCornerShape(6.dp)) {
                             Text(
-                                if (LocalUiLanguage.current == "en") item.headline else (item.translatedHeadline ?: item.headline),
+                                sourceMark(item.source),
+                                Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+                                color = ArgentGold,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val translated = language == "tr" && item.translatedHeadline != null && showOriginal[item.id] != true
+                            Text(
+                                if (language == "en" || showOriginal[item.id] == true) item.headline else (item.translatedHeadline ?: item.headline),
                                 color = ArgentSilver,
                                 fontSize = 10.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                "${item.source} · ${item.relatedSymbols.ifBlank { "Piyasa" }} · ${java.text.SimpleDateFormat(
+                                "${item.source} · ${java.text.SimpleDateFormat(
                                     "dd.MM HH:mm",
                                     Locale.getDefault(),
                                 ).format(java.util.Date(item.publishedAt))}",
                                 color = ArgentMuted,
                                 fontSize = 9.sp,
                             )
+                            Text(
+                                if (translated) "ÇEVİRİ · TÜRKÇE" else if (language == "tr") "ORİJİNAL BAŞLIK" else "SOURCE HEADLINE",
+                                color = ArgentMuted,
+                                fontSize = 8.sp,
+                            )
+                            if (language == "tr" && item.translatedHeadline != null) {
+                                TextButton(onClick = { showOriginal[item.id] = showOriginal[item.id] != true }) {
+                                    Text(if (showOriginal[item.id] == true) "Çeviriyi göster" else "Orijinali göster", fontSize = 9.sp)
+                                }
+                            }
                         }
                     }
                 }
@@ -389,4 +413,12 @@ internal fun ExternalMarketsTab(
             )
         }
     }
+}
+
+private fun sourceMark(source: String): String = when {
+    source.contains("SEC", ignoreCase = true) -> "SEC"
+    source.contains("Federal", ignoreCase = true) -> "FED"
+    source.contains("European", ignoreCase = true) -> "ECB"
+    source.contains("Türkiye", ignoreCase = true) -> "TCMB"
+    else -> source.take(4).uppercase()
 }

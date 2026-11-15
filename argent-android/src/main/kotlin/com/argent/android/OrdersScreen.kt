@@ -13,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,8 @@ import com.argent.client.core.ArgentApi
 import com.argent.client.core.OrderDto
 import com.argent.client.core.TradeDto
 import com.argent.client.core.cancel
+import com.argent.client.core.saveTradeJournal
+import com.argent.client.core.tradeJournal
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,7 +89,7 @@ internal fun OrdersPage(
                                         runCatching {
                                             api.cancel(order.id, order.symbol)
                                             onMessage("${order.symbol} emri iptal edildi")
-                                        }.onFailure { onMessage("İptal hatası: ${it.message}") }
+                                        }.onFailure { onMessage("İptal hatası. ${userMessage(it)}") }
                                     }
                                 }) { Text("İPTAL", color = Red) }
                             }
@@ -123,10 +126,50 @@ internal fun OrdersPage(
                 }
                 item { Text("GERÇEKLEŞEN İŞLEMLER", color = Gold, fontWeight = FontWeight.Bold) }
                 if (fills.isEmpty()) item { Text("İşlem geçmişi boş.", color = Muted) }
-                items(fills) { trade -> DataRow(trade.symbol, "${trade.quantity} @ ${trade.price}") }
+                items(fills, key = { "trade-${it.id}" }) { trade ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DataRow(trade.symbol, "${trade.quantity} @ ${trade.price}")
+                        TradeJournalEditor(trade.id, api, onMessage)
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TradeJournalEditor(tradeId: String, api: ArgentApi, onMessage: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val en = LocalUiLanguage.current == "en"
+    var note by remember(tradeId) { mutableStateOf("") }
+    var tags by remember(tradeId) { mutableStateOf("") }
+    var loaded by remember(tradeId) { mutableStateOf(false) }
+    LaunchedEffect(tradeId) {
+        runCatching { api.tradeJournal(tradeId) }.onSuccess { note = it.note; tags = it.tags.joinToString(", ") }
+        loaded = true
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = note,
+        onValueChange = { note = it.take(2000) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { androidx.compose.material3.Text(if (en) "Trade note" else "İşlem notu") },
+        minLines = 1,
+        maxLines = 3,
+    )
+    androidx.compose.material3.OutlinedTextField(
+        value = tags,
+        onValueChange = { tags = it.take(256) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { androidx.compose.material3.Text(if (en) "Tags (comma separated)" else "Etiketler (virgülle ayırın)") },
+        singleLine = true,
+    )
+    TextButton(enabled = loaded, onClick = {
+        scope.launch {
+            runCatching { api.saveTradeJournal(tradeId, note, tags.split(",").map(String::trim).filter(String::isNotBlank).distinct().take(12)) }
+                .onSuccess { onMessage(if (en) "Trade note saved." else "İşlem notu kaydedildi.") }
+                .onFailure { onMessage((if (en) "Could not save note. " else "Not kaydedilemedi. ") + userMessage(it, en)) }
+        }
+    }) { androidx.compose.material3.Text(if (en) "Save note" else "Notu kaydet") }
 }
 
 internal fun orderStatusLabel(

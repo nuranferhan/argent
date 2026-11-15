@@ -102,10 +102,10 @@ object UiTranslations {
             return "Live data unavailable: " + text.removePrefix("Gerçek veri alınamadı: ")
         }
         if (text.startsWith(
-                "Piyasa veri akışı bağlantısız veya gecikmeli görünüyor: ",
+                "Piyasa veri akışı kullanılamıyor veya güncel değil: ",
             )
         ) {
-            return "Market data feed appears disconnected or delayed: " + text.substringAfter(": ")
+            return "Market data feed is unavailable or stale: " + text.substringAfter(": ")
         }
         if (text.startsWith(
                 "Pozisyon yoğunlaşması yüksek: ",
@@ -126,10 +126,10 @@ object UiTranslations {
             return "There is no earlier portfolio snapshot today; " + text.substringAfter("; ")
         }
         if (text.startsWith(
-                "Piyasa veri akışı bağlantısız veya gecikmeli görünüyor: ",
+                "Piyasa veri akışı kullanılamıyor veya güncel değil: ",
             )
         ) {
-            return "Market data feed appears disconnected or delayed: " + text.substringAfter(": ")
+            return "Market data feed is unavailable or stale: " + text.substringAfter(": ")
         }
         text.takeIf { it.contains(" kotasyonu ") && it.contains(" saniyeden eski; fiyat güncel olmayabilir.") }?.let {
             val p = it.split(" kotasyonu ", limit = 2)

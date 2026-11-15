@@ -9,7 +9,7 @@ import java.util.UUID
 enum class OrderSide { BUY, SELL }
 
 @Serializable
-enum class OrderType { LIMIT, MARKET, IOC, FOK }
+enum class OrderType { LIMIT, MARKET, IOC, FOK, STOP, STOP_LIMIT, TRAILING_STOP }
 
 @Serializable
 enum class OrderStatus {
@@ -38,6 +38,11 @@ data class Order(
     val createdAt: Long = Instant.now().toEpochMilli(),
     val updatedAt: Long = Instant.now().toEpochMilli(),
     val sequence: Long = 0,
+    val stopPrice: String? = null,
+    val triggered: Boolean = false,
+    val trailPercent: String? = null,
+    val trailingExtreme: String? = null,
+    val orderGroupId: String? = null,
 ) {
     fun priceBd(): BigDecimal = price?.let { BigDecimal(it) } ?: BigDecimal.ZERO
 

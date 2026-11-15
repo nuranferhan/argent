@@ -74,7 +74,7 @@ internal fun AssistantMessageBubble(message: AssistantUiMessage) {
 }
 
 @Composable
-private fun AssistantFormattedAnswer(markdown: String) {
+internal fun AssistantFormattedAnswer(markdown: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         assistantBlocks(markdown).forEach { block ->
             when (block) {
@@ -88,14 +88,14 @@ private fun AssistantFormattedAnswer(markdown: String) {
                 is AssistantBlock.Paragraph ->
                     Text(
                         block.text,
-                        color = Color(0xFFE0E4E8),
+                        color = AppText,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                     )
                 is AssistantBlock.Bullet ->
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("•", color = Gold, fontWeight = FontWeight.Bold)
-                        Text(block.text, color = Color(0xFFE0E4E8), fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(block.text, color = AppText, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 is AssistantBlock.Table ->
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

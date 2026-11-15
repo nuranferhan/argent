@@ -32,6 +32,23 @@ class RedisRateLimiter(
         }
     }
 
+    /** Mirrors committed assistant token estimates for operations visibility; PostgreSQL enforces the hard budget. */
+    fun addDailyUsage(key: String, units: Long, ttlSeconds: Long): Long? {
+        require(units != 0L && ttlSeconds > 0)
+        val client = jedis ?: return null
+        return try {
+            val value = client.eval(
+                "local total = redis.call('INCRBY', KEYS[1], ARGV[1]); if total < 0 then redis.call('SET', KEYS[1], 0); total = 0; end; if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[2]); end; return total",
+                listOf("usage:$key"),
+                listOf(units.toString(), ttlSeconds.toString()),
+            ) as Number
+            value.toLong()
+        } catch (failure: Exception) {
+            log.warn("Redis usage counter update failed; PostgreSQL remains authoritative: {}", failure.message)
+            null
+        }
+    }
+
     fun allow(
         key: String,
         requestLimit: Int = limit,

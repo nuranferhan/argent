@@ -9,6 +9,7 @@ internal object LegacyEnglishUiCatalog {
                 LegacyEnglishUiCatalogPart3.values +
                 LegacyEnglishUiCatalogPart4.values +
                 LegacyEnglishUiCatalogPart5.values +
-                LegacyEnglishUiCatalogPart6.values
+                LegacyEnglishUiCatalogPart6.values +
+                LegacyEnglishUiCatalogPart7.values
         )
 }

@@ -6,6 +6,7 @@ import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
+import org.jetbrains.exposed.sql.insert
 import java.math.BigDecimal
 
 internal class LedgerHoldReleaseService(
@@ -15,12 +16,14 @@ internal class LedgerHoldReleaseService(
 ) {
     fun releaseRemainingHold(orderId: String) {
         val released = transaction(db) {
-            val hold = OrderHolds.selectAll().where { OrderHolds.orderId eq orderId }.firstOrNull() ?: return@transaction null
+            val canonicalId = OrderHoldAliases.selectAll().where { OrderHoldAliases.orderId eq orderId }
+                .firstOrNull()?.get(OrderHoldAliases.holdOrderId) ?: orderId
+            val hold = OrderHolds.selectAll().where { OrderHolds.orderId eq canonicalId }.firstOrNull() ?: return@transaction null
             val remaining = hold[OrderHolds.remaining]
             val event = if (remaining > BigDecimal.ZERO) {
-                releaseLocked(hold[OrderHolds.userId], hold[OrderHolds.asset], remaining, orderId)
+                releaseLocked(hold[OrderHolds.userId], hold[OrderHolds.asset], remaining, canonicalId)
             } else null
-            OrderHolds.update({ OrderHolds.orderId eq orderId }) { it[OrderHolds.remaining] = BigDecimal.ZERO }
+            OrderHolds.update({ OrderHolds.orderId eq canonicalId }) { it[OrderHolds.remaining] = BigDecimal.ZERO }
             event
         }
         released?.let(eventBus)
@@ -29,6 +32,17 @@ internal class LedgerHoldReleaseService(
     fun release(userId: String, asset: String, amount: BigDecimal, orderId: String) {
         val event = transaction(db) { releaseLocked(userId, asset, amount, orderId) }
         event?.let(eventBus)
+    }
+
+    fun addAliases(holdOrderId: String, orderIds: Collection<String>) = transaction(db) {
+        orderIds.distinct().filter { it != holdOrderId }.forEach { alias ->
+            val existing = OrderHoldAliases.selectAll().where { OrderHoldAliases.orderId eq alias }.firstOrNull()
+            require(existing == null || existing[OrderHoldAliases.holdOrderId] == holdOrderId) { "Order is already linked to another reservation" }
+            if (existing == null) OrderHoldAliases.insert {
+                it[OrderHoldAliases.orderId] = alias
+                it[OrderHoldAliases.holdOrderId] = holdOrderId
+            }
+        }
     }
 
 }

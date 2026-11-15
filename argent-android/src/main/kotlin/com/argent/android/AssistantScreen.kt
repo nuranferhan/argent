@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,10 +38,13 @@ import androidx.compose.ui.unit.sp
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.AssistantUiMessage
 import com.argent.client.core.AssistantViewModel
+import com.argent.client.core.AssistantQuotaDto
 import com.argent.client.core.UiStrings
 import com.argent.client.core.UiTextKey
 import com.argent.client.core.askAssistant
 import com.argent.client.core.assistantStatus
+import com.argent.client.core.assistantQuota
+import com.argent.client.core.setAssistantConsent
 import com.argent.client.core.confirmAssistantOrderDraft
 import com.argent.client.core.createAssistantOrderDraft
 import kotlinx.coroutines.launch
@@ -76,13 +80,23 @@ internal fun AssistantScreen(
     var pendingOrderDraft by remember { viewModel.pendingOrderDraft }
     var confirmOrderDraft by remember { viewModel.confirmOrderDraft }
     var orderConfirmPassword by remember { viewModel.orderConfirmPassword }
-    LaunchedEffect(Unit) { runCatching { enabled = api.assistantStatus().enabled } }
+    var quota by remember { mutableStateOf<AssistantQuotaDto?>(null) }
+    var consentBusy by remember { mutableStateOf(false) }
+    var consentError by remember { mutableStateOf<String?>(null) }
+    var consentDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        AssistantHandoff.prompt?.takeIf { it.isNotBlank() }?.let { prompt = it; AssistantHandoff.prompt = null }
+    }
+    LaunchedEffect(Unit) {
+        runCatching { enabled = api.assistantStatus().enabled }
+        runCatching { quota = api.assistantQuota() }
+    }
     LaunchedEffect(messages.size, busy) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(0)
     }
     Column(
-        Modifier.fillMaxSize().background(Ink).padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxSize().background(Ink).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -107,15 +121,110 @@ internal fun AssistantScreen(
                 )
             }
         }
-        Text(
-            when (enabled) {
-                true -> UiStrings.text(UiTextKey.ASSISTANT_ENABLED, language)
-                false -> UiStrings.text(UiTextKey.ASSISTANT_DISABLED, language)
-                null -> UiStrings.text(UiTextKey.ASSISTANT_CONNECTING, language)
-            },
-            color = Muted,
-            fontSize = 10.sp,
-        )
+        // The long status line is only shown while there is no conversation yet (or when the assistant is unavailable),
+        // so it never pushes the chat off the screen.
+        if (messages.isEmpty() || enabled != true) {
+            Text(
+                when (enabled) {
+                    true -> UiStrings.text(UiTextKey.ASSISTANT_ENABLED, language)
+                    false -> UiStrings.text(UiTextKey.ASSISTANT_DISABLED, language)
+                    null -> UiStrings.text(UiTextKey.ASSISTANT_CONNECTING, language)
+                },
+                color = Muted,
+                fontSize = 10.sp,
+                maxLines = 2,
+            )
+        }
+        // Credits + consent in a single slim row; the full data-use notice opens in a dialog instead of a tall card.
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                if (language == "en") {
+                    "AI credits: ${quota?.remainingCredits ?: "…"}"
+                } else {
+                    "AI kredisi: ${quota?.remainingCredits ?: "…"}"
+                },
+                color = Muted,
+                fontSize = 10.sp,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            if (quota?.consented != true) {
+                TextButton(
+                    enabled = !consentBusy,
+                    onClick = { consentDialog = true },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text(
+                        if (language == "en") "Allow AI data use" else "AI veri kullanımına izin ver",
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                TextButton(
+                    enabled = !consentBusy,
+                    onClick = {
+                        consentBusy = true
+                        consentError = null
+                        scope.launch {
+                            runCatching { api.setAssistantConsent(false) }
+                                .onSuccess { quota = it }
+                                .onFailure { consentError = userMessage(it) }
+                            consentBusy = false
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text(
+                        if (language == "en") "Withdraw consent" else "İzni geri çek",
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        consentError?.let { Text(it, color = Color(0xFFFF5B70), fontSize = 10.sp, maxLines = 2) }
+        if (consentDialog) {
+            AlertDialog(
+                onDismissRequest = { if (!consentBusy) consentDialog = false },
+                title = { Text(if (language == "en") "AI data use" else "AI veri kullanımı") },
+                text = {
+                    Text(
+                        if (language == "en") {
+                            "Before chat, your question and the minimum account, order and market context needed to answer it are sent to ARGENT's configured AI provider (Groq by default). Your name, email and account ID are not sent.\n\nCredits: 5 welcome credits + 1 per UTC day."
+                        } else {
+                            "Sohbet öncesinde sorunuz ve yanıt için gereken asgari hesap, emir ve piyasa bağlamı ARGENT'in yapılandırılmış AI sağlayıcısına (varsayılan Groq) gönderilir. Adınız, e-postanız ve hesap kimliğiniz gönderilmez.\n\nKredi: 5 başlangıç + UTC gününde 1."
+                        },
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !consentBusy,
+                        onClick = {
+                            consentBusy = true
+                            consentError = null
+                            scope.launch {
+                                runCatching { api.setAssistantConsent(true) }
+                                    .onSuccess { quota = it; consentDialog = false }
+                                    .onFailure { consentError = userMessage(it); consentDialog = false }
+                                consentBusy = false
+                            }
+                        },
+                    ) { Text(if (language == "en") "Allow" else "İzin ver") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !consentBusy, onClick = { consentDialog = false }) {
+                        Text(if (language == "en") "Cancel" else "Vazgeç")
+                    }
+                },
+            )
+        }
         if (messages.isEmpty()) {
             AssistantSuggestions(
                 language,
@@ -157,7 +266,7 @@ internal fun AssistantScreen(
                             "${draft.symbol} ${if (draft.side == "BUY") "ALIŞ" else "SATIŞ"} LIMIT · " +
                                 "${draft.quantity} @ ${draft.price} ${draft.quoteAsset}"
                         },
-                        color = Color(0xFFE0E4E8),
+                        color = AppText,
                         fontSize = 11.sp,
                     )
                     val quoteTime =
@@ -204,7 +313,7 @@ internal fun AssistantScreen(
                 modifier = Modifier.weight(1f),
             )
             Button(
-                enabled = !busy && prompt.isNotBlank() && (enabled != false || looksLikeOrderDraftRequest(prompt)),
+                enabled = !busy && prompt.isNotBlank() && (looksLikeOrderDraftRequest(prompt) || (enabled != false && quota?.consented == true && (quota?.remainingCredits ?: 0) > 0)),
                 onClick = {
                     val question = prompt.trim()
                     prompt = ""
@@ -239,11 +348,7 @@ internal fun AssistantScreen(
                                             AssistantUiMessage(
                                                 false,
                                                 com.argent.client.core.UiTranslations.translate(
-                                                    it.message ?: if (language == "en") {
-                                                        "Could not create the order draft."
-                                                    } else {
-                                                        "Emir taslağı oluşturulamadı."
-                                                    },
+                                                    userMessage(it, language == "en"),
                                                     language,
                                                 ),
                                             ),
@@ -269,11 +374,7 @@ internal fun AssistantScreen(
                                             AssistantUiMessage(
                                                 false,
                                                 com.argent.client.core.UiTranslations.translate(
-                                                    it.message ?: if (language == "en") {
-                                                        "The assistant could not reply."
-                                                    } else {
-                                                        "Asistan yanıt veremedi."
-                                                    },
+                                                    userMessage(it, language == "en"),
                                                     language,
                                                 ),
                                             ),
@@ -281,6 +382,7 @@ internal fun AssistantScreen(
                                     }
                             }
                         } finally {
+                            runCatching { quota = api.assistantQuota() }
                             busy = false
                         }
                     }
@@ -322,7 +424,7 @@ internal fun AssistantScreen(
                                 "${d.symbol} · ${d.side} LIMIT\n${d.quantity} adet @ ${d.price} ${d.quoteAsset}\n" +
                                     "Tahmini tutar: ${d.quoteNotional} ${d.quoteAsset}"
                             },
-                            color = Color(0xFFE0E4E8),
+                            color = AppText,
                         )
                     }
                     Text("Bu onay emri ARGENT dahili eşleştirme motoruna gönderir.", color = Muted)
@@ -363,11 +465,7 @@ internal fun AssistantScreen(
                                     AssistantUiMessage(
                                         false,
                                         com.argent.client.core.UiTranslations.translate(
-                                            it.message ?: if (language == "en") {
-                                                "Could not submit the order."
-                                            } else {
-                                                "Emir gönderilemedi."
-                                            },
+                                            userMessage(it, language == "en"),
                                             language,
                                         ),
                                     ),

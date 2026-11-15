@@ -12,7 +12,7 @@ import java.util.UUID
 
 internal class AuthCredentialService(
     private val db: Database,
-    private val issueTokens: (String, UserRole, String) -> AuthService.TokenPair,
+    private val issueTokens: (String, UserRole, String, String?) -> AuthService.TokenPair,
     private val defaultTenantId: (String) -> String,
     private val hashToken: (String) -> String,
 ) {
@@ -49,6 +49,7 @@ internal class AuthCredentialService(
                 it[Users.displayName] = displayName.trim()
                 it[Users.role] = role.name
                 it[active] = true
+                it[Users.emailVerified] = true
                 it[createdAt] = now
             }
             val tenantId = UUID.randomUUID().toString()
@@ -79,6 +80,7 @@ internal class AuthCredentialService(
         email: String,
         password: String,
         displayName: String,
+        emailVerified: Boolean = false,
     ): AuthenticatedRegistration {
         val normalized = email.trim().lowercase()
         require(normalized.contains("@") && normalized.length in 5..255) { "Invalid email" }
@@ -97,6 +99,7 @@ internal class AuthCredentialService(
                 it[Users.displayName] = displayName.trim()
                 it[Users.role] = UserRole.USER.name
                 it[active] = true
+                it[Users.emailVerified] = emailVerified
                 it[createdAt] = now
             }
             Memberships.insert {
@@ -114,12 +117,12 @@ internal class AuthCredentialService(
             }
             val user =
                 UserAccount(id, normalized, displayName.trim(), UserRole.USER, now, true, AuthService.PUBLIC_TENANT_ID)
-            AuthenticatedRegistration(user, issueTokens(id, UserRole.USER, AuthService.PUBLIC_TENANT_ID))
+            AuthenticatedRegistration(user, issueTokens(id, UserRole.USER, AuthService.PUBLIC_TENANT_ID, null))
         }
     }
 
     /** Link only verified Google identities; existing email accounts retain their roles and workspaces. */
-    fun loginWithGoogle(profile: GoogleProfile): FederatedLoginResult =
+    fun loginWithGoogle(profile: GoogleProfile, deviceId: String? = null, allowCreate: Boolean = true): FederatedLoginResult =
         transaction(db) {
             require(profile.emailVerified && profile.subject.isNotBlank()) { "Google account email must be verified" }
             val identity = GoogleIdentities.selectAll().where { GoogleIdentities.subject eq profile.subject }.firstOrNull()
@@ -128,9 +131,10 @@ internal class AuthCredentialService(
                     Users.selectAll().where { Users.id eq identity[GoogleIdentities.userId] }.firstOrNull()
                         ?: throw IllegalArgumentException("Google account is not linked to an active ARGENT user")
                 require(user[Users.active]) { "Account disabled" }
+                require(user[Users.deletedAt] == null) { "Account deleted" }
                 val tenantId = defaultTenantId(user[Users.id])
                 return@transaction FederatedLoginResult(
-                    issueTokens(user[Users.id], UserRole.valueOf(user[Users.role]), tenantId),
+                    issueTokens(user[Users.id], UserRole.valueOf(user[Users.role]), tenantId, deviceId),
                     user[Users.id],
                     false,
                 )
@@ -140,6 +144,7 @@ internal class AuthCredentialService(
             val existing = Users.selectAll().where { Users.email eq email }.firstOrNull()
             if (existing != null) {
                 require(existing[Users.active]) { "Account disabled" }
+                require(existing[Users.deletedAt] == null) { "Account deleted" }
                 val userId = existing[Users.id]
                 val priorGoogleLink = GoogleIdentities.selectAll().where { GoogleIdentities.userId eq userId }.firstOrNull()
                 require(priorGoogleLink == null) { "Bu ARGENT hesabı başka bir Google hesabına bağlı." }
@@ -148,10 +153,12 @@ internal class AuthCredentialService(
                     it[GoogleIdentities.userId] = userId
                     it[createdAt] = System.currentTimeMillis()
                 }
+                Users.update({ Users.id eq userId }) { it[Users.emailVerified] = true }
                 val role = UserRole.valueOf(existing[Users.role])
                 val tenantId = defaultTenantId(userId)
-                return@transaction FederatedLoginResult(issueTokens(userId, role, tenantId), userId, false)
+                return@transaction FederatedLoginResult(issueTokens(userId, role, tenantId, deviceId), userId, false)
             }
+            require(allowCreate) { "Yeni hesap kaydı şu anda kapalı" }
             val id = UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
             val displayName = profile.name?.take(128)?.ifBlank { null } ?: email.substringBefore('@')
@@ -162,6 +169,7 @@ internal class AuthCredentialService(
                 it[Users.displayName] = displayName
                 it[Users.role] = UserRole.USER.name
                 it[active] = true
+                it[Users.emailVerified] = true
                 it[createdAt] = now
             }
             Memberships.insert {
@@ -182,12 +190,13 @@ internal class AuthCredentialService(
                 it[userId] = id
                 it[createdAt] = now
             }
-            FederatedLoginResult(issueTokens(id, UserRole.USER, AuthService.PUBLIC_TENANT_ID), id, true)
+            FederatedLoginResult(issueTokens(id, UserRole.USER, AuthService.PUBLIC_TENANT_ID, deviceId), id, true)
         }
 
     fun login(
         email: String,
         password: String,
+        deviceId: String? = null,
     ): AuthService.TokenPair {
         if (!validPasswordInput(password)) throw IllegalArgumentException("Invalid credentials")
         val normalized = email.trim().lowercase()
@@ -196,10 +205,11 @@ internal class AuthCredentialService(
                 Users.selectAll().where { Users.email eq normalized }.firstOrNull()
                     ?: throw IllegalArgumentException("Invalid credentials")
             if (!row[Users.active]) throw IllegalArgumentException("Account disabled")
+            if (row[Users.deletedAt] != null) throw IllegalArgumentException("Account deleted")
             if (!BCrypt.checkpw(password, row[Users.passwordHash])) {
                 throw IllegalArgumentException("Invalid credentials")
             }
-            issueTokens(row[Users.id], UserRole.valueOf(row[Users.role]), defaultTenantId(row[Users.id]))
+            issueTokens(row[Users.id], UserRole.valueOf(row[Users.role]), defaultTenantId(row[Users.id]), deviceId)
         }
     }
 
@@ -267,7 +277,7 @@ internal class AuthCredentialService(
                     (Invitations.id eq invite[Invitations.id]) and (Invitations.acceptedAt.isNull())
                 }) { it[acceptedAt] = now }
             require(consumed == 1) { "Invitation has already been used" }
-            issueTokens(userId, UserRole.USER, invite[Invitations.tenantId])
+            issueTokens(userId, UserRole.USER, invite[Invitations.tenantId], null)
         }
     }
 

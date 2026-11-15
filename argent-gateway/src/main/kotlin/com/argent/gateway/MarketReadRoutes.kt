@@ -61,6 +61,8 @@ internal fun Route.marketReadRoutes(
                 live?.volume24h,
                 live?.source,
                 live?.timestamp ?: 0L,
+                live?.dailyChange,
+                live?.dailyChangePercent,
             ),
         )
     }
@@ -69,6 +71,9 @@ internal fun Route.marketReadRoutes(
         val symbol =
             MarketReadValidation.symbol(requested)
                 ?: return@get call.respond(HttpStatusCode.NotFound, ErrorResponse("Bilinmeyen sembol: $requested"))
+        if (market.isSimulationOnly(symbol)) {
+            return@get call.respond(market.simHistory(symbol))
+        }
         val persisted =
             candleStore.history(
                 symbol,
@@ -82,6 +87,7 @@ internal fun Route.marketReadRoutes(
                         symbol = candle.symbol,
                         price = candle.close,
                         volume24h = candle.volume,
+                        intervalVolume = candle.volume,
                         source = "stored-candle:${candle.interval}",
                         timestamp = candle.closeTime,
                     )
@@ -103,6 +109,7 @@ internal fun Route.marketReadRoutes(
                 ErrorResponse("Desteklenmeyen mum aralığı: $interval"),
             )
         }
+        if (market.isSimulationOnly(symbol)) return@get call.respond(emptyList<com.argent.market.MarketCandle>())
         val limit =
             MarketReadValidation.boundedLimit(
                 call.request.queryParameters["limit"],
@@ -116,7 +123,9 @@ internal fun Route.marketReadRoutes(
         val symbol =
             MarketReadValidation.symbol(requested)
                 ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("Bilinmeyen sembol: $requested"))
-        val persisted = candleStore.history(symbol, com.argent.market.CandleInterval.ONE_MINUTE.code, 2_000)
+        val simOnly = market.isSimulationOnly(symbol)
+        val persisted =
+            candleStore.history(symbol, com.argent.market.CandleInterval.ONE_MINUTE.code, 2_000).takeIf { !simOnly }.orEmpty()
         val observations =
             if (persisted.isNotEmpty()) {
                 persisted.map { candle ->
@@ -124,6 +133,7 @@ internal fun Route.marketReadRoutes(
                         symbol = candle.symbol,
                         price = candle.close,
                         volume24h = candle.volume,
+                        intervalVolume = candle.volume,
                         source = "stored-candle:${candle.interval}",
                         timestamp = candle.closeTime,
                     )
@@ -144,6 +154,8 @@ internal fun Route.marketReadRoutes(
                 default = 10,
                 maximum = 50,
             )
+        // Simulated (BIST / US) symbols are quoted by the liquidity provider and traded by users through the same
+        // matching engine, so the real depth is returned for every symbol instead of an empty placeholder.
         call.respond(engine.depth(symbol, levels))
     }
     get("/api/v1/trades") {

@@ -85,15 +85,15 @@ internal object LegacyEnglishUiCatalogPart1 {
                 "MARKET DATA"
             ),
             (
-                "Finnhub kotasyonları ve haberler ekran açıkken otomatik yenilenir."
+                "Piyasa kotasyonları ve resmî haber başlıkları ekran açıkken yenilenir."
             ) to (
-                "Finnhub quotes and news refresh automatically while this screen is" +
+                "Market quotes and official headlines refresh automatically while this screen is" +
                     " open."
             ),
             (
-                "Finnhub kotasyonları ve haber akışı yükleniyor…"
+                "Piyasa kotasyonları ve haber başlıkları yükleniyor…"
             ) to (
-                "Loading Finnhub quotes and news…"
+                "Loading market quotes and news headlines…"
             ),
             (
                 "Genel hesap ve emir güncellemesi:"

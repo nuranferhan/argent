@@ -72,7 +72,7 @@ internal class LedgerAccountQueries(
                     ${'$'}${'$'}
                 """.trimIndent())
             }
-            SchemaUtils.createMissingTablesAndColumns(Balances, JournalEntries, IdempotencyKeys, OrderHolds, Positions, Settlements)
+            SchemaUtils.createMissingTablesAndColumns(Balances, JournalEntries, IdempotencyKeys, OrderHolds, OrderHoldAliases, Positions, Settlements)
             if (isPostgres) {
                 exec("ALTER TABLE idempotency_keys ALTER COLUMN key TYPE VARCHAR(256)")
                 exec("ALTER TABLE idempotency_keys ADD COLUMN IF NOT EXISTS request_hash VARCHAR(128)")
@@ -90,9 +90,14 @@ internal class LedgerAccountQueries(
     }
 
     fun activeHoldOrderIds(): List<String> = transaction(db) {
-        OrderHolds.selectAll()
+        val active = OrderHolds.selectAll()
             .filter { it[OrderHolds.remaining].signum() > 0 }
             .map { it[OrderHolds.orderId] }
+        val aliasesByHold = OrderHoldAliases.selectAll()
+            .filter { it[OrderHoldAliases.holdOrderId] in active }
+            .groupBy({ it[OrderHoldAliases.holdOrderId] }, { it[OrderHoldAliases.orderId] })
+        active.flatMap { holdId -> aliasesByHold[holdId].takeUnless { it.isNullOrEmpty() } ?: listOf(holdId) }
+            .distinct()
     }
 
     fun getPosition(userId: String, symbol: String): Position = transaction(db) {

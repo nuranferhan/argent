@@ -1,5 +1,10 @@
 package com.argent.android
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,13 +13,31 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,45 +46,58 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.ChartLimits
 import com.argent.client.core.HealthDto
 import com.argent.client.core.InstrumentDto
 import com.argent.client.core.MeResponse
+import com.argent.client.core.saveNotificationPreferences
 import com.argent.client.core.OrderBookDto
 import com.argent.client.core.OrderDto
 import com.argent.client.core.PortfolioDto
 import com.argent.client.core.TechnicalAnalysisDto
 import com.argent.client.core.TickerDto
 import com.argent.client.core.TradeDto
+import com.argent.client.core.requestAccountDeletion
+import com.argent.client.core.unregisterNotificationToken
 import com.argent.client.core.fills
 import com.argent.client.core.health
 import com.argent.client.core.history
 import com.argent.client.core.instruments
+import com.argent.client.core.me
 import com.argent.client.core.orderBook
 import com.argent.client.core.orderBookFlow
 import com.argent.client.core.orderUpdatesFlow
 import com.argent.client.core.orders
 import com.argent.client.core.portfolio
+import com.argent.client.core.profile
 import com.argent.client.core.publicTrades
 import com.argent.client.core.technicalAnalysis
 import com.argent.client.core.ticker
 import com.argent.client.core.tickerFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.core.content.ContextCompat
 
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun MainScreen(
     api: ArgentApi,
     initialMe: MeResponse,
     isGuest: Boolean = false,
+    notificationOrderId: String? = null,
+    onConsumeNotificationOrder: () -> Unit = {},
+    isLowRam: Boolean = false,
     onMeChanged: (MeResponse) -> Unit,
     onLogout: () -> Unit,
     dark: Boolean,
@@ -72,15 +108,33 @@ internal fun MainScreen(
     onLanguagePreview: (String) -> Unit,
     onSettingsCancel: () -> Unit,
     onSettingsSave: (Boolean, Float, Int, Int, String) -> Unit,
+    onBiometricLockChanged: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val drawerState = rememberDrawerState(initialValue = androidx.compose.material3.DrawerValue.Closed)
     val uiLanguage = LocalUiLanguage.current
+    androidx.compose.runtime.SideEffect { uiLanguageSnapshot = uiLanguage }
     var me by remember { mutableStateOf(initialMe) }
     var page by remember { mutableStateOf(Page.TRADE) }
+    var menuDestination by remember { mutableStateOf<MenuDestination?>(null) }
     var previousPage by remember { mutableStateOf(Page.TRADE) }
-    LaunchedEffect(page) {
-        if (previousPage == Page.SETTINGS && page != Page.SETTINGS) onSettingsCancel()
+    var drawerHintVisible by remember {
+        mutableStateOf(!context.getSharedPreferences("argent-ui", 0).getBoolean("drawer_hint_dismissed", false))
+    }
+    LaunchedEffect(page, menuDestination) {
+        if (previousPage == Page.SETTINGS && (page != Page.SETTINGS || menuDestination != null)) onSettingsCancel()
         previousPage = page
+    }
+    var showNotificationRationale by remember { mutableStateOf(false) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && !isGuest) scope.launch { runCatching { ArgentNotifications.syncToken(context, api) } }
+    }
+    LaunchedEffect(notificationOrderId, isGuest) {
+        if (notificationOrderId != null) {
+            if (!isGuest) page = Page.ORDERS
+            onConsumeNotificationOrder()
+        }
     }
     var instruments by remember { mutableStateOf(emptyList<InstrumentDto>()) }
     var symbol by remember { mutableStateOf("THYAO") }
@@ -94,39 +148,101 @@ internal fun MainScreen(
     var fills by remember { mutableStateOf(emptyList<TradeDto>()) }
     var health by remember { mutableStateOf<HealthDto?>(null) }
     var gatewayReachable by remember { mutableStateOf(true) }
+    var lastMarketStreamUpdate by remember { mutableStateOf(0L) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var message by remember { mutableStateOf<String?>(null) }
+    var messageIsError by remember { mutableStateOf(false) }
+    var statusSheetVisible by remember { mutableStateOf(false) }
+    var statusSheetText by remember { mutableStateOf("") }
+    val referencePrices = remember { mutableMapOf<String, Double>() }
+    fun showMessage(text: String, isError: Boolean = false) { message = text; messageIsError = isError }
+    LaunchedEffect(message) {
+        if (message != null) {
+            delay(4_000)
+            message = null
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     var draftSide by remember { mutableStateOf("BUY") }
     var draftType by remember { mutableStateOf("LIMIT") }
     var draftQuantity by remember { mutableStateOf("1") }
     var draftPrice by remember { mutableStateOf("") }
-    val prices = remember { mutableStateListOf<Float>() }
+    val prices = remember { mutableStateListOf<ChartTick>() }
+    val chartMax = if (isLowRam) 150 else 600
     LaunchedEffect(me.userId, isGuest) {
         if (!isGuest) {
             api.orderUpdatesFlow().collect { update ->
-                message = "Emir güncellemesi · ${'$'}{update.symbol} · ${'$'}{update.status}"
+                val tr = uiLanguage != "en"
+                showMessage(
+                    "${if (tr) "Emir" else "Order"} ${statusLabel(update.status, tr)} · ${update.symbol}",
+                    isError = update.status == "REJECTED",
+                )
             }
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+
+    // The home-screen widget follows the symbol being watched; pushes are throttled so a busy stream does not
+    // rewrite preferences and redraw the widget on every tick.
+    var lastWidgetPush by remember { mutableStateOf(0L) }
+    LaunchedEffect(marketTickers, symbol) {
+        val quote = marketTickers[symbol] ?: return@LaunchedEffect
+        val pushedAt = System.currentTimeMillis()
+        if (pushedAt - lastWidgetPush >= 30_000L) {
+            lastWidgetPush = pushedAt
+            ArgentHomeWidget.update(context, quote.symbol, quote.price)
         }
     }
 
     LaunchedEffect(Unit) {
         runCatching { instruments = api.instruments() }
     }
+    androidx.compose.runtime.DisposableEffect(symbol) {
+        onDispose { ChartCache.put(symbol, prices.toList()) }
+    }
+    // Keep the cache current while the screen is alive, so the chart is already filled the next time it is shown.
     LaunchedEffect(symbol) {
-        prices.clear()
+        while (true) {
+            delay(2_000)
+            ChartCache.put(symbol, prices.toList())
+        }
+    }
+    LaunchedEffect(symbol) {
+        // Show the cached chart of this symbol at once, then merge the server history in one atomic update.
+        Snapshot.withMutableSnapshot {
+            prices.clear()
+            prices.addAll(ChartCache.get(symbol))
+        }
         launch {
             runCatching {
-                api.history(symbol).forEach { it.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let(prices::add) }
+                val history =
+                    api.history(symbol).takeLast(chartMax).mapNotNull { h ->
+                        h.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { ChartTick(h.timestamp, it) }
+                    }.filter { it.t > 0 }
+                if (history.isNotEmpty()) prices.mergeHistory(history, chartMax)
             }
         }
         launch {
             api.tickerFlow().collect { update ->
-                marketTickers = marketTickers + (update.symbol to update)
+                val price = update.price.toDoubleOrNull()
+                val reference = referencePrices.getOrPut(update.symbol) { price ?: 0.0 }
+                val enriched =
+                    if (update.dailyChangePercent == null && price != null && reference > 0.0) {
+                        update.copy(dailyChangePercent = "%.2f".format(java.util.Locale.US, (price - reference) / reference * 100.0))
+                    } else {
+                        update
+                    }
+                marketTickers = marketTickers + (enriched.symbol to enriched)
+                lastMarketStreamUpdate = System.currentTimeMillis()
                 if (update.symbol == symbol) {
-                    ticker = update
+                    ticker = enriched
                     update.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
-                        prices.add(point)
-                        while (prices.size > ChartLimits.HISTORY_POINTS) prices.removeAt(0)
+                        prices.addLive(ChartTick(update.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
                     }
                 }
             }
@@ -139,8 +255,7 @@ internal fun MainScreen(
             runCatching {
                 ticker = api.ticker(symbol)
                 ticker?.price?.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
-                    prices.add(point)
-                    while (prices.size > ChartLimits.HISTORY_POINTS) prices.removeAt(0)
+                    prices.addLive(ChartTick(ticker?.timestamp?.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
                 }
                 book = api.orderBook(symbol)
                 technicalAnalysis = api.technicalAnalysis(symbol)
@@ -154,7 +269,8 @@ internal fun MainScreen(
             delay(marketRefreshSeconds * 1_000L)
         }
     }
-    LaunchedEffect(refreshSeconds, isGuest) {
+    // The portfolio page polls faster so equity and P/L visibly follow the market.
+    LaunchedEffect(refreshSeconds, isGuest, page) {
         while (true) {
             if (!isGuest) {
                 runCatching { portfolio = api.portfolio() }
@@ -166,15 +282,65 @@ internal fun MainScreen(
                 gatewayReachable = true
             }
                 .onFailure { gatewayReachable = false }
-            delay(refreshSeconds * 1_000L)
+            delay((if (page == Page.PORTFOLIO) minOf(refreshSeconds, 2) else refreshSeconds) * 1_000L)
         }
     }
-    Scaffold(containerColor = Ink, bottomBar = {
+    // Badges and XP are computed on the server from real fills; whenever the number of fills changes,
+    // ask for the profile so newly earned badges are awarded and announced right away.
+    LaunchedEffect(fills.size, isGuest) {
+        if (!isGuest && fills.isNotEmpty()) {
+            runCatching { api.profile(uiLanguage == "en") }.onSuccess { profile ->
+                if (profile.newBadges.isNotEmpty()) {
+                    showMessage((if (uiLanguage == "en") "New badge: " else "Yeni rozet: ") + profile.newBadges.joinToString())
+                }
+            }
+        }
+    }
+    var logoutConfirmVisible by remember { mutableStateOf(false) }
+    val performSecureLogout: () -> Unit = {
+        if (isGuest) {
+            onLogout()
+        } else {
+            scope.launch {
+                runCatching {
+                    api.logout()
+                    onLogout()
+                }.onFailure {
+                    showMessage((if (uiLanguage == "en") "Sign out failed. " else "Güvenli çıkış başarısız. ") + userMessage(it, uiLanguage == "en"), true)
+                }
+            }
+        }
+    }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ArgentDrawerContent(
+                me = me,
+                isGuest = isGuest,
+                selectedPage = page,
+                selectedMenu = menuDestination,
+                onPage = { selected -> scope.launch { drawerState.close() }; menuDestination = null; page = selected },
+                onWorkspace = { scope.launch { drawerState.close() }; menuDestination = MenuDestination.WORKSPACE },
+                onPhaseFour = { destination -> scope.launch { drawerState.close() }; menuDestination = destination },
+                onLicenses = { scope.launch { drawerState.close() }; menuDestination = MenuDestination.OPEN_SOURCE_LICENSES },
+                onSignIn = { scope.launch { drawerState.close() }; onLogout() },
+                onSecureLogout = {
+                    scope.launch { drawerState.close() }
+                    if (isGuest) performSecureLogout() else logoutConfirmVisible = true
+                },
+            )
+        },
+    ) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+    Scaffold(
+        modifier = Modifier.fillMaxWidth().widthIn(max = 1_440.dp).align(Alignment.Center),
+        containerColor = Ink,
+        bottomBar = {
         NavigationBar(containerColor = Panel) {
-            Page.entries.filter { it != Page.WORKSPACE }.forEach { item ->
+            Page.entries.forEach { item ->
                 NavigationBarItem(
-                    selected = page == item || (page == Page.WORKSPACE && item == Page.SETTINGS),
-                    onClick = { page = item },
+                    selected = menuDestination == null && page == item,
+                    onClick = { menuDestination = null; page = item },
                     icon = {
                         Text(
                             when (item) {
@@ -182,7 +348,6 @@ internal fun MainScreen(
                                 Page.PORTFOLIO -> "◫"
                                 Page.ORDERS -> "≡"
                                 Page.ASSISTANT -> "✦"
-                                Page.WORKSPACE -> "⚙"
                                 Page.SETTINGS -> "☷"
                             },
                             fontSize = 20.sp,
@@ -199,68 +364,151 @@ internal fun MainScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Image(
-                    painterResource(com.argent.android.R.drawable.ic_launcher_foreground),
-                    contentDescription = "ARGENT",
-                    modifier = Modifier.size(30.dp),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                )
-                Text(
-                    if (isGuest) {
-                        if (LocalUiLanguage.current == "en") "Guest · Sign in" else "Misafir · Giriş yap"
-                    } else {
-                        "${me.displayName} · ${me.tenantRole}"
-                    },
-                    color = Muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.clickable { if (isGuest) onLogout() },
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    androidx.compose.material3.IconButton(
+                        onClick = { scope.launch { drawerState.open() } },
+                        modifier = Modifier.semantics {
+                            contentDescription = if (uiLanguage == "en") "Open navigation menu" else "Gezinme menüsünü aç"
+                        },
+                    ) {
+                        Text("☰", color = Gold, fontSize = 22.sp)
+                    }
+                    Image(
+                        painterResource(com.argent.android.R.drawable.ic_launcher_foreground),
+                        contentDescription = "ARGENT",
+                        modifier = Modifier.size(30.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    )
+                }
             }
-            val marketTickerText =
-                marketTickers.values.sortedBy { it.symbol }
-                    .joinToString("     •     ") { "${it.symbol} ${it.price}" }
-            if (marketTickerText.isNotBlank()) {
-                Text(
-                    "$marketTickerText     •     $marketTickerText",
-                    modifier =
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)
-                            .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 0),
-                    color = Color(0xFFE0E4E8),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+            if (page == Page.TRADE && menuDestination == null) {
+                val optionCode = Regex(".*-\\d{8}-[CP]-.*")
+                val tickerItems = marketTickers.values.filter { !it.symbol.matches(optionCode) }.sortedBy { it.symbol }
+                if (tickerItems.isNotEmpty()) {
+                    val tickerText = buildAnnotatedString {
+                        repeat(2) {
+                            tickerItems.forEach { item ->
+                                append("${item.symbol} ${item.price} ")
+                                val pct = item.dailyChangePercent?.toDoubleOrNull()
+                                if (pct != null) {
+                                    withStyle(SpanStyle(color = if (pct >= 0) Green else Red, fontWeight = FontWeight.SemiBold)) {
+                                        append((if (pct >= 0) "▲ " else "▼ ") + "%.1f%%".format(kotlin.math.abs(pct)))
+                                    }
+                                }
+                                append("     •     ")
+                            }
+                        }
+                    }
+                    androidx.compose.material3.Text(
+                        tickerText,
+                        modifier =
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)
+                                .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 0),
+                        color = AppText,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
-            val statusLine =
+            val streamStale = lastMarketStreamUpdate == 0L || now - lastMarketStreamUpdate > 15_000L
+            val simulated = health?.let { it.cryptoMarketData.contains("SIMULATED") || it.bistMarketData.contains("SIMULATED") } == true
+            val statusWord =
                 when {
-                    !gatewayReachable -> "GATEWAY'E BAĞLANILAMIYOR · YENİDEN DENENİYOR"
-                    health == null -> "GATEWAY DURUMU KONTROL EDİLİYOR"
+                    !gatewayReachable || health?.status != "UP" && health != null -> if (uiLanguage == "en") "No connection" else "Bağlantı yok"
+                    streamStale || health == null -> if (uiLanguage == "en") "Connecting" else "Bağlanıyor"
+                    simulated -> if (uiLanguage == "en") "Simulation" else "Simülasyon"
+                    else -> if (uiLanguage == "en") "Live" else "Canlı"
+                }
+            val statusColor =
+                when {
+                    !gatewayReachable || health?.status != "UP" && health != null -> Red
+                    streamStale || health == null -> Gold
+                    else -> Green
+                }
+            val statusDetail =
+                when {
+                    !gatewayReachable -> if (uiLanguage == "en") "The gateway is unreachable. Retrying automatically." else "Gateway'e bağlanılamıyor. Otomatik olarak yeniden deneniyor."
+                    streamStale -> if (uiLanguage == "en") "The market stream is offline. Reconnecting." else "Piyasa akışı kesildi. Yeniden bağlanılıyor."
+                    health == null -> if (uiLanguage == "en") "Checking gateway status." else "Gateway durumu kontrol ediliyor."
                     else ->
                         health?.let {
-                            "${it.status} · ${it.executionMode} · CRYPTO ${it.cryptoMarketData} · " +
-                                "BIST ${it.bistMarketData}"
+                            "${it.status} · ${it.executionMode}\nCRYPTO ${it.cryptoMarketData}\nBIST ${it.bistMarketData}"
                         }.orEmpty()
                 }
-            Text(
-                "$statusLine     •     $statusLine",
-                color = if (gatewayReachable && health?.status == "UP") Green else Red,
-                fontSize = 10.sp,
-                maxLines = 1,
-                softWrap = false,
-                modifier =
-                    Modifier.fillMaxWidth().padding(
-                        horizontal = 12.dp,
-                        vertical = 6.dp,
-                    ).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 0),
-            )
-            message?.let {
-                Text(
-                    it,
-                    color = if (it.contains("hata", true) || it.contains("REJECTED", true)) Red else Gold,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
+            Row(
+                Modifier.fillMaxWidth().clickable { statusSheetText = statusDetail; statusSheetVisible = true }.padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(statusColor))
+                Text(statusWord, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            when (page) {
+            message?.let { text ->
+                val tone = if (messageIsError || text.contains("REJECTED", true)) Red else Gold
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = Panel,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Row(
+                        Modifier.padding(start = 12.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(tone))
+                        Text(text, color = tone, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp, top = 8.dp, bottom = 8.dp), maxLines = 3)
+                        TextButton(onClick = { message = null }) { androidx.compose.material3.Text("×") }
+                    }
+                }
+            }
+            if (drawerHintVisible) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            if (uiLanguage == "en") "Open the menu for your workspace and more settings." else "Çalışma alanı ve diğer seçenekler için menüyü açın.",
+                            color = Muted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { scope.launch { drawerState.open() } }) {
+                            androidx.compose.material3.Text(if (uiLanguage == "en") "Menu" else "Menü")
+                        }
+                        TextButton(onClick = {
+                            drawerHintVisible = false
+                            context.getSharedPreferences("argent-ui", 0).edit().putBoolean("drawer_hint_dismissed", true).apply()
+                        }) {
+                            androidx.compose.material3.Text("×")
+                        }
+                    }
+                }
+            }
+            if (menuDestination == MenuDestination.WORKSPACE) {
+                if (isGuest) {
+                    GuestAccessPage(if (uiLanguage == "en") "workspace settings" else "Çalışma alanı") { onLogout() }
+                } else {
+                    WorkspacePage(api, me, { me = it; onMeChanged(it) }, onMessage = { showMessage(it, looksLikeError(it)) }, onLogout = onLogout, onBack = { menuDestination = null; page = Page.SETTINGS })
+                }
+            } else if (menuDestination in setOf(MenuDestination.EXPLORE, MenuDestination.ANALYSIS, MenuDestination.COMMUNITY, MenuDestination.LEARN, MenuDestination.MARKET_TOOLS, MenuDestination.REPORTS, MenuDestination.PROFILE, MenuDestination.ADMIN, MenuDestination.OPEN_SOURCE_LICENSES)) {
+                PhaseFourScreen(
+                    section = menuDestination!!,
+                    api = api,
+                    instruments = instruments,
+                    tickers = marketTickers,
+                    isGuest = isGuest,
+                    onSignIn = onLogout,
+                    onMessage = { showMessage(it, looksLikeError(it)) },
+                    onSymbolSelected = { selected -> symbol = selected; menuDestination = null; page = Page.TRADE },
+                    onOpenAssistant = { menuDestination = null; page = Page.ASSISTANT },
+                    onNavigate = { destination -> menuDestination = destination },
+                )
+            } else when (page) {
                 Page.TRADE ->
                     TradePage(
                         api, instruments, symbol, {
@@ -269,7 +517,7 @@ internal fun MainScreen(
                         isGuest = isGuest,
                         onSignIn = onLogout,
                         marketRefreshSeconds = marketRefreshSeconds,
-                        onMessage = { message = it }, onBusy = { busy = it }, onRefresh = {
+                        onMessage = { showMessage(it, looksLikeError(it)) }, onBusy = { busy = it }, onRefresh = {
                             portfolio = api.portfolio()
                             orders = api.orders()
                         },
@@ -284,8 +532,15 @@ internal fun MainScreen(
                             draftQuantity = quantity
                             draftPrice = price
                         },
+                        onPendingLimitOrderCreated = {
+                            if (context.getSharedPreferences(ArgentNotifications.PREFS, 0).getBoolean("enabled_orders", false) &&
+                                Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                                !context.getSharedPreferences(ArgentNotifications.PREFS, 0).getBoolean("permission_asked", false)
+                            ) showNotificationRationale = true
+                        },
                     )
-                Page.PORTFOLIO, Page.ORDERS, Page.ASSISTANT, Page.WORKSPACE ->
+                Page.PORTFOLIO, Page.ORDERS, Page.ASSISTANT ->
                     if (isGuest) {
                         GuestAccessPage(
                             section =
@@ -300,8 +555,8 @@ internal fun MainScreen(
                         )
                     } else {
                         when (page) {
-                            Page.PORTFOLIO -> PortfolioPage(portfolio)
-                            Page.ORDERS -> OrdersPage(orders, fills, api, onMessage = { message = it })
+                            Page.PORTFOLIO -> PortfolioPage(portfolio, marketTickers, instruments)
+                            Page.ORDERS -> OrdersPage(orders, fills, api, onMessage = { showMessage(it, looksLikeError(it)) })
                             Page.ASSISTANT ->
                                 AssistantScreen(
                                     api,
@@ -311,16 +566,14 @@ internal fun MainScreen(
                                     draftQuantity,
                                     draftPrice,
                                 )
-                            else ->
-                                WorkspacePage(api, me, {
-                                    me = it
-                                    onMeChanged(it)
-                                }, onMessage = { message = it }, onLogout = onLogout, onBack = { page = Page.SETTINGS })
+                            else -> Unit
                         }
                     }
                 Page.SETTINGS ->
                     SettingsPage(
                         me,
+                        api,
+                        isGuest,
                         dark,
                         fontScale,
                         refreshSeconds,
@@ -328,29 +581,84 @@ internal fun MainScreen(
                         onSettingsPreview,
                         onLanguagePreview,
                         onSettingsSave,
-                        onOpenWorkspace = { page = Page.WORKSPACE },
-                        onSecureLogout = {
+                        onOpenWorkspace = { menuDestination = MenuDestination.WORKSPACE },
+                        onBiometricLockChanged = onBiometricLockChanged,
+                        onPortfolioChanged = { scope.launch { runCatching { onMeChanged(api.me()) } } },
+                        onNotificationPreferencesChanged = { preferences ->
+                            if (!isGuest) scope.launch { runCatching { api.saveNotificationPreferences(preferences) } }
+                            val anyPushCategoryEnabled = with(preferences) {
+                                orderUpdates || priceAlerts || securityNotices || dailySummary || performanceReports ||
+                                    contestUpdates || streakReminders || watchlistMovements || productNews ||
+                                    assistantCreditRenewal || marketing
+                            }
+                            if (!anyPushCategoryEnabled) {
+                                scope.launch { runCatching { api.unregisterNotificationToken() } }
+                            } else if (Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                showNotificationRationale = true
+                            } else {
+                                scope.launch { runCatching { ArgentNotifications.syncToken(context, api) } }
+                            }
+                        },
+                        onRequestAccountDeletion = {
                             if (isGuest) {
-                                onLogout()
+                                showMessage(if (uiLanguage == "en") "Sign in to request account deletion." else "Hesap silme talebi için giriş yapın.")
                             } else {
                                 scope.launch {
-                                    runCatching {
-                                        api.logout()
-                                        onLogout()
-                                    }
-                                        .onFailure {
-                                            message =
-                                                if (uiLanguage == "en") {
-                                                    "Sign out failed: ${it.message}"
-                                                } else {
-                                                    "Güvenli çıkış başarısız: ${it.message}"
-                                                }
-                                        }
+                                    runCatching { api.requestAccountDeletion(me.email) }
+                                        .onSuccess { showMessage(if (uiLanguage == "en") "If the account is eligible, a confirmation link will be emailed." else "Hesap uygunsa onay bağlantısı e-posta adresine gönderilecek.") }
+                                        .onFailure { showMessage((if (uiLanguage == "en") "Could not request deletion. " else "Silme talebi gönderilemedi. ") + userMessage(it, uiLanguage == "en"), true) }
                                 }
                             }
                         },
+                        onSecureLogout = performSecureLogout,
                     )
             }
         }
+    }
+    if (logoutConfirmVisible) {
+        AlertDialog(
+            onDismissRequest = { logoutConfirmVisible = false },
+            title = { Text(if (uiLanguage == "en") "Sign out?" else "Çıkış yapılsın mı?") },
+            text = { Text(if (uiLanguage == "en") "You will be signed out of this device. Your portfolio and orders stay on your account." else "Bu cihazdaki oturumunuz kapatılacak. Portföyünüz ve emirleriniz hesabınızda kalır.") },
+            confirmButton = {
+                TextButton(onClick = { logoutConfirmVisible = false; performSecureLogout() }) {
+                    Text(if (uiLanguage == "en") "Sign out" else "Çıkış yap", color = Red)
+                }
+            },
+            dismissButton = { TextButton(onClick = { logoutConfirmVisible = false }) { Text(if (uiLanguage == "en") "Cancel" else "Vazgeç") } },
+        )
+    }
+    if (statusSheetVisible) {
+        ModalBottomSheet(onDismissRequest = { statusSheetVisible = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (uiLanguage == "en") "System status" else "Sistem durumu", color = Gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(statusSheetText, color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
+    if (showNotificationRationale) {
+        AlertDialog(
+            onDismissRequest = { showNotificationRationale = false },
+            title = { Text(if (uiLanguage == "en") "Notifications" else "Bildirimler") },
+            text = { Text(if (uiLanguage == "en") "Allow the notification categories you enabled in Settings. Order notifications show status only; no price or quantity is included." else "Ayarlar'da etkinleştirdiğiniz bildirim kategorilerine izin verin. Emir bildirimleri yalnızca durumu gösterir; fiyat veya miktar içermez.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    context.getSharedPreferences(ArgentNotifications.PREFS, 0).edit().putBoolean("permission_asked", true).apply()
+                    showNotificationRationale = false
+                    if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else if (!isGuest) scope.launch { runCatching { ArgentNotifications.syncToken(context, api) } }
+                }) { Text(if (uiLanguage == "en") "Allow" else "İzin ver") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    context.getSharedPreferences(ArgentNotifications.PREFS, 0).edit().putBoolean("permission_asked", true).apply()
+                    showNotificationRationale = false
+                }) { Text(if (uiLanguage == "en") "Not now" else "Şimdi değil") }
+            },
+        )
+    }
+    }
     }
 }

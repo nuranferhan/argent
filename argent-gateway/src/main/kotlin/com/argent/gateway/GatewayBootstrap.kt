@@ -1,6 +1,9 @@
 package com.argent.gateway
 
+import com.argent.common.domain.AssetClass
+import com.argent.common.domain.Instruments
 import com.argent.gateway.auth.AuthService
+import com.argent.gateway.mm.LIQUIDITY_ASSET_CLASSES
 import com.argent.gateway.auth.UserRole
 import com.argent.gateway.config.AppConfig
 import com.argent.ledger.LedgerService
@@ -21,6 +24,18 @@ internal fun secureTokenMatches(
     return MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), supplied)
 }
 
+/**
+ * Starting paper balances, identical for every account. TRY funds BIST instruments, USDT funds crypto pairs and
+ * USD funds US equities/ETFs. Deposits are idempotent per (user, asset, key), so calling this on every login
+ * credits each asset exactly once; accounts created before USD existed are topped up automatically.
+ */
+internal val STARTER_BALANCES: List<Pair<String, BigDecimal>> =
+    listOf(
+        "TRY" to BigDecimal("500000"),
+        "USDT" to BigDecimal("25000"),
+        "USD" to BigDecimal("25000"),
+    )
+
 internal fun seedBalanceForPublicTrader(
     ledger: LedgerService,
     accessToken: String,
@@ -38,8 +53,11 @@ internal fun seedPublicPaperBalance(
     ledger: LedgerService,
     userId: String,
 ) {
-    ledger.deposit(userId, "USDT", BigDecimal("25000"), "public-signup-v1")
-    ledger.deposit(userId, "TRY", BigDecimal("500000"), "public-signup-v1")
+    // Each asset is funded independently so one failure never leaves the account without the others.
+    STARTER_BALANCES.forEach { (asset, amount) ->
+        runCatching { ledger.deposit(userId, asset, amount, "public-signup-v1") }
+            .onFailure { log.error("Starting {} balance could not be credited for {}", asset, userId, it) }
+    }
 }
 
 internal fun bootstrap(
@@ -58,44 +76,72 @@ internal fun bootstrap(
             "BOOTSTRAP_ADMIN_EMAIL belongs to a non-admin account; refusing automatic privilege escalation"
         }
         if (config.seedDemoFunds) {
-            listOf(
-                "TRY" to "5000000",
-                "USDT" to "250000",
-                "BNB" to "100",
-                "THYAO" to "8000",
-                "GARAN" to "8000",
-                "ASELS" to "8000",
-            ).forEach { (asset, amt) ->
-                ledger.deposit(admin.id, asset, BigDecimal(amt), "seed-admin-$asset")
-            }
-            log.warn("Development demo funds applied to admin account id={}", admin.id)
+            // Same starting balances as every other account.
+            seedPublicPaperBalance(ledger, admin.id)
+            log.warn("Starting paper balances applied to admin account id={}", admin.id)
         }
     }
     if (config.seedMarketMaker) {
-        val mm =
-            try {
-                auth.register("mm@argent.local", config.marketMakerPassword, "Liquidity", UserRole.MARKET_MAKER)
-            } catch (_: IllegalArgumentException) {
-                auth.findByEmail("mm@argent.local")
-            }
+        val mm = registerLiquidityAccount(auth, "mm@argent.local", config.marketMakerPassword, "Liquidity")
         if (mm != null) {
-            val assets =
-                listOf(
-                    "TRY" to "100000000",
-                    "USDT" to "5000000",
-                    "BTC" to "50",
-                    "ETH" to "400",
-                    "SOL" to "5000",
-                    "THYAO" to "50000",
-                    "GARAN" to "50000",
-                    "ASELS" to "50000",
-                    "EREGL" to "50000",
-                    "SISE" to "50000",
-                )
-            assets.forEach { (asset, amt) ->
-                ledger.deposit(mm.id, asset, BigDecimal(amt), "seed-mm-$asset")
-            }
+            fundLiquidityAccount(ledger, mm.id, "seed-mm", 1)
             log.warn("Development demo funds applied to market maker id={}", mm.id)
         }
+        // Simulated "other users": separate accounts that rest orders and trade with the market maker and each other.
+        (1..CROWD_BOT_COUNT).forEach { index ->
+            val bot = registerLiquidityAccount(auth, crowdBotEmail(index), config.marketMakerPassword, "Bot $index")
+            if (bot != null) fundLiquidityAccount(ledger, bot.id, "seed-bot", 10)
+        }
+    }
+}
+
+internal const val CROWD_BOT_COUNT = 4
+
+internal fun crowdBotEmail(index: Int): String = "bot$index@argent.local"
+
+private fun registerLiquidityAccount(
+    auth: AuthService,
+    email: String,
+    password: String,
+    displayName: String,
+) = try {
+    auth.register(email, password, displayName, UserRole.MARKET_MAKER)
+} catch (_: IllegalArgumentException) {
+    auth.findByEmail(email)
+}
+
+/**
+ * Funds a liquidity account for EVERY simulated instrument (crypto, BIST, US equities and funds). Previously only a
+ * handful of BIST/crypto assets were funded, so US equities and funds had no liquidity at all. Deposits are
+ * idempotent per (account, asset, key), so this is safe on every start and tops up newly added instruments.
+ * [divisor] scales the amounts down for the smaller crowd accounts.
+ */
+internal fun fundLiquidityAccount(
+    ledger: LedgerService,
+    userId: String,
+    keyPrefix: String,
+    divisor: Int,
+) {
+    val instruments = Instruments.all.filter { it.active && it.assetClass in LIQUIDITY_ASSET_CLASSES }
+    val quoteAmounts = mapOf("TRY" to BigDecimal("100000000"), "USDT" to BigDecimal("5000000"), "USD" to BigDecimal("5000000"))
+    val cryptoAmounts = mapOf("BTC" to BigDecimal("50"), "ETH" to BigDecimal("400"), "SOL" to BigDecimal("5000"))
+    val funding = linkedMapOf<String, BigDecimal>()
+    instruments.map { it.quoteAsset }.distinct().forEach { quote ->
+        funding[quote] = quoteAmounts[quote] ?: BigDecimal("1000000")
+    }
+    instruments.forEach { instrument ->
+        funding.putIfAbsent(
+            instrument.baseAsset,
+            if (instrument.assetClass == AssetClass.CRYPTO) {
+                cryptoAmounts[instrument.baseAsset] ?: BigDecimal("1000")
+            } else {
+                BigDecimal("50000")
+            },
+        )
+    }
+    funding.forEach { (asset, amount) ->
+        runCatching {
+            ledger.deposit(userId, asset, amount.divide(BigDecimal(divisor)), "$keyPrefix-$asset")
+        }.onFailure { log.error("Liquidity funding of {} failed for {}", asset, userId, it) }
     }
 }

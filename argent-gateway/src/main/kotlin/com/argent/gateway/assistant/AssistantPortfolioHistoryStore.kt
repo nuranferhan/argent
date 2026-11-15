@@ -14,6 +14,7 @@ import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.Instant
 import java.time.ZoneId
+import java.math.BigDecimal
 
 /** Keeps a small, durable intraday baseline for the read-only assistant. */
 class AssistantPortfolioHistoryStore(private val db: Database) {
@@ -56,6 +57,25 @@ class AssistantPortfolioHistoryStore(private val db: Database) {
                 .limit(1)
                 .firstOrNull()
                 ?.let { Baseline(json.decodeFromString(it[Snapshots.payload]), it[Snapshots.sampledAt]) }
+        }
+
+    /** Returns one complete USD-equity observation per Istanbul calendar day. */
+    fun dailyUsdEquity(accountId: String, since: Long): List<Pair<Long, BigDecimal>> =
+        transaction(db) {
+            val zone = ZoneId.of("Europe/Istanbul")
+            Snapshots.selectAll()
+                .where { (Snapshots.accountId eq accountId) and (Snapshots.sampledAt greaterEq since) }
+                .orderBy(Snapshots.sampledAt to SortOrder.ASC)
+                .mapNotNull { row ->
+                    val snapshot = json.decodeFromString<PortfolioSnapshot>(row[Snapshots.payload])
+                    val valuation = snapshot.usdValuation?.takeIf { it.complete } ?: return@mapNotNull null
+                    val equity = valuation.equity.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return@mapNotNull null
+                    val day = Instant.ofEpochMilli(row[Snapshots.sampledAt]).atZone(zone).toLocalDate().toEpochDay()
+                    day to (row[Snapshots.sampledAt] to equity)
+                }
+                .groupBy({ it.first }, { it.second })
+                .toSortedMap()
+                .map { (day, observations) -> day * 86_400_000L to observations.last().second }
         }
 
     companion object {

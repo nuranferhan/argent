@@ -8,4 +8,5 @@ internal fun Route.registerAccountRoutes(ctx: GatewayRouteContext) {
     registerTenantRoutes(ctx)
     registerPortfolioRoutes(ctx)
     registerAssistantRoutes(ctx)
+    registerPhaseFourRoutes(ctx)
 }

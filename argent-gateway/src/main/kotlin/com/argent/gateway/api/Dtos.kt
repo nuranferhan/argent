@@ -5,6 +5,14 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class RegisterRequest(val email: String, val password: String, val displayName: String)
 
+@Serializable data class AccountEmailRequest(val email: String)
+
+@Serializable data class AccountActionRequest(val token: String)
+
+@Serializable data class PasswordResetRequest(val token: String, val newPassword: String)
+
+@Serializable data class AccountDeletionRequest(val password: String)
+
 @Serializable
 data class InvitationRegistrationRequest(
     val email: String,
@@ -18,6 +26,9 @@ data class LoginRequest(val email: String, val password: String)
 
 @Serializable
 data class GoogleLoginRequest(val idToken: String, val nonce: String)
+
+@Serializable
+data class DeviceNotificationTokenRequest(val token: String, val provider: String = "FCM")
 
 @Serializable
 data class GoogleAuthConfigResponse(
@@ -88,6 +99,32 @@ data class PlaceOrderRequest(
     val price: String? = null,
     val quantity: String,
     val clientOrderId: String? = null,
+    val stopPrice: String? = null,
+    val trailPercent: String? = null,
+)
+
+@Serializable
+data class PlaceOcoRequest(
+    val symbol: String,
+    val side: String,
+    val quantity: String,
+    val takeProfitTrigger: String,
+    val takeProfitLimit: String,
+    val stopLossTrigger: String,
+    val stopLossLimit: String,
+    val clientOrderId: String? = null,
+    val groupType: String = "OCO",
+)
+
+@Serializable
+data class OcoOrderResponse(
+    val groupId: String,
+    val takeProfitOrderId: String,
+    val stopLossOrderId: String,
+    val status: String,
+    val reservedAsset: String,
+    val reservedAmount: String,
+    val groupType: String = "OCO",
 )
 
 @Serializable
@@ -156,6 +193,8 @@ data class TickerResponse(
     val volume24h: String? = null,
     val source: String? = null,
     val timestamp: Long = 0,
+    val dailyChange: String? = null,
+    val dailyChangePercent: String? = null,
 )
 
 @Serializable
@@ -239,6 +278,19 @@ data class AssistantAnswerResponse(
     val sources: List<String>,
     val marketMode: String,
 )
+
+@Serializable
+data class AssistantQuotaResponse(
+    val consented: Boolean,
+    val welcomeCredits: Int,
+    val dailyCredits: Int,
+    val remainingCredits: Int,
+    val dailyTokenBudget: Long,
+    val dailyTokensUsed: Long,
+    val policyVersion: String,
+)
+
+@Serializable data class AssistantConsentRequest(val accepted: Boolean)
 
 @Serializable
 data class AssistantAlertsResponse(

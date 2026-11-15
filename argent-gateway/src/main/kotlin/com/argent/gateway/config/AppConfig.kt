@@ -18,15 +18,24 @@ data class AppConfig(
     val seedMarketMaker: Boolean,
     val seedDemoFunds: Boolean,
     val marketFeedMode: MarketFeedMode,
-    val istfinApiKey: String?,
+    val bistSimulationEnabled: Boolean,
+    val usSimulationEnabled: Boolean,
     val marketMakerPassword: String,
     val binanceSpotTestnetApiKey: String?,
     val binanceSpotTestnetSecret: String?,
-    val publicSignupEnabled: Boolean = false,
+    val publicSignupEnabled: Boolean = true,
     val googleWebClientId: String? = null,
     val googleDesktopClientId: String? = null,
     val trustedProxyCidrs: List<String> = emptyList(),
     val observabilityToken: String? = null,
+    val smtpHost: String? = null,
+    val smtpPort: Int = 587,
+    val smtpUsername: String? = null,
+    val smtpPassword: String? = null,
+    val smtpFrom: String? = null,
+    val publicBaseUrl: String? = null,
+    val jwtKeyId: String = "v1",
+    val maxOrderPriceDeviationPct: java.math.BigDecimal = java.math.BigDecimal("20"),
 ) {
     val isDev: Boolean get() = env == "dev"
     val googleOAuthClientIds: Set<String> get() = setOfNotNull(googleWebClientId, googleDesktopClientId)
@@ -34,6 +43,10 @@ data class AppConfig(
     companion object {
         fun load(envVars: Map<String, String> = System.getenv()): AppConfig {
             val env = (envVars["ARGENT_ENV"] ?: "dev").trim().lowercase()
+            val priceDeviation = envVars["MAX_ORDER_PRICE_DEVIATION_PCT"]?.toBigDecimalOrNull() ?: java.math.BigDecimal("20")
+            require(priceDeviation.signum() > 0 && priceDeviation <= java.math.BigDecimal("100")) {
+                "MAX_ORDER_PRICE_DEVIATION_PCT must be between 0 and 100"
+            }
             require(env in setOf("dev", "test", "staging", "prod", "production")) {
                 "ARGENT_ENV must be one of: dev, test, staging, prod, production"
             }
@@ -59,6 +72,14 @@ data class AppConfig(
                     .split(',').map(String::trim).filter(String::isNotEmpty)
             val bootstrapEmail = envVars["BOOTSTRAP_ADMIN_EMAIL"]?.takeIf(String::isNotBlank)
             val bootstrapPassword = envVars["BOOTSTRAP_ADMIN_PASSWORD"]?.takeIf(String::isNotBlank)
+            val smtpHost = envVars["SMTP_HOST"]?.takeIf(String::isNotBlank)
+            val smtpUsername = envVars["SMTP_USERNAME"]?.takeIf(String::isNotBlank)
+            val smtpPassword = envVars["SMTP_PASSWORD"]?.takeIf(String::isNotBlank)
+            val smtpFrom = envVars["SMTP_FROM"]?.takeIf(String::isNotBlank)
+            val publicBaseUrl = envVars["PUBLIC_BASE_URL"]?.trimEnd('/')?.takeIf(String::isNotBlank)
+            require((smtpHost == null) == (smtpFrom == null)) { "Set both SMTP_HOST and SMTP_FROM" }
+            require((smtpUsername == null) == (smtpPassword == null)) { "Set both SMTP_USERNAME and SMTP_PASSWORD" }
+            require(smtpHost == null || publicBaseUrl != null) { "PUBLIC_BASE_URL is required when SMTP is configured" }
             if (env != "dev") {
                 require(jwt != "argent-dev-secret-change-me-in-prod-32chars") {
                     "Production JWT_SECRET must not use the development value"
@@ -96,16 +117,27 @@ data class AppConfig(
             val seedDemoFunds =
                 (envVars["SEED_DEMO_FUNDS"] ?: simulationDefaults.toString()).toBooleanStrictOrNull()
                     ?: error("SEED_DEMO_FUNDS must be true or false")
-            val marketFeedMode =
+            val requestedMarketFeedMode =
                 runCatching {
-                    MarketFeedMode.valueOf((envVars["MARKET_DATA_MODE"] ?: "BINANCE_PUBLIC").trim().uppercase())
+                    MarketFeedMode.valueOf((envVars["MARKET_DATA_MODE"] ?: "SIMULATED").trim().uppercase())
                 }.getOrElse {
-                    error("MARKET_DATA_MODE must be SIMULATED, BINANCE_PUBLIC, or ISTFIN_BIST")
+                    error("MARKET_DATA_MODE must be SIMULATED or BINANCE_PUBLIC")
                 }
-            val istfinApiKey = envVars["ISTFIN_API_KEY"]?.takeIf(String::isNotBlank)
-            require(env == "dev" || marketFeedMode != MarketFeedMode.ISTFIN_BIST || istfinApiKey != null) {
-                "ISTFIN_API_KEY is required when MARKET_DATA_MODE=ISTFIN_BIST"
-            }
+            val marketDataLicenseConfirmed =
+                envVars["MARKET_DATA_LICENSE_CONFIRMED"]?.toBooleanStrictOrNull()
+                    ?: if (envVars["MARKET_DATA_LICENSE_CONFIRMED"] == null) false
+                    else error("MARKET_DATA_LICENSE_CONFIRMED must be true or false")
+            val marketFeedMode =
+                if (requestedMarketFeedMode == MarketFeedMode.BINANCE_PUBLIC && !marketDataLicenseConfirmed) {
+                    MarketFeedMode.SIMULATED
+                } else {
+                    requestedMarketFeedMode
+                }
+            fun simulationSwitch(name: String) =
+                envVars[name]?.toBooleanStrictOrNull()
+                    ?: if (envVars[name] == null) true else error("$name must be true or false")
+            val bistSimulationEnabled = simulationSwitch("BIST_SIMULATION_ENABLED")
+            val usSimulationEnabled = simulationSwitch("US_SIMULATION_ENABLED")
             val binanceTestnetKey = envVars["BINANCE_SPOT_TESTNET_API_KEY"]?.takeIf(String::isNotBlank)
             val binanceTestnetSecret = envVars["BINANCE_SPOT_TESTNET_SECRET"]?.takeIf(String::isNotBlank)
             require((binanceTestnetKey == null) == (binanceTestnetSecret == null)) {
@@ -114,11 +146,19 @@ data class AppConfig(
             require(env == "dev" || binanceTestnetKey == null) {
                 "Binance Spot Testnet credentials are allowed only in local development"
             }
-            require(env == "dev" || (!seedMarketMaker && !seedDemoFunds)) {
-                "Market maker seeding and demo funds are allowed only when ARGENT_ENV=dev"
+            // Paper balances are virtual, so the synthetic liquidity provider may also run outside dev, but only when
+            // ARGENT_SYNTHETIC_LIQUIDITY=true is set explicitly. Demo funds for the admin account stay dev-only.
+            val syntheticLiquidity =
+                (envVars["ARGENT_SYNTHETIC_LIQUIDITY"] ?: "false").toBooleanStrictOrNull()
+                    ?: error("ARGENT_SYNTHETIC_LIQUIDITY must be true or false")
+            require(env == "dev" || (!seedDemoFunds && (!seedMarketMaker || syntheticLiquidity))) {
+                "Demo funds are allowed only when ARGENT_ENV=dev; the market maker needs ARGENT_ENV=dev or ARGENT_SYNTHETIC_LIQUIDITY=true"
             }
-            require(!seedMarketMaker || seedDemoFunds) {
-                "SEED_MARKET_MAKER requires SEED_DEMO_FUNDS=true in development"
+            require(!seedMarketMaker || seedDemoFunds || syntheticLiquidity) {
+                "SEED_MARKET_MAKER requires SEED_DEMO_FUNDS=true in development or ARGENT_SYNTHETIC_LIQUIDITY=true"
+            }
+            require(env == "dev" || !seedMarketMaker || envVars["MARKET_MAKER_PASSWORD"].orEmpty().length >= 16) {
+                "MARKET_MAKER_PASSWORD must be at least 16 characters when the market maker runs outside dev"
             }
             return AppConfig(
                 port = envVars["PORT"]?.toIntOrNull() ?: 8080,
@@ -129,6 +169,8 @@ data class AppConfig(
                 dbUser = envVars["DB_USER"] ?: "argent",
                 dbPass = dbPass,
                 jwtSecret = jwt,
+                jwtKeyId = envVars["JWT_KEY_ID"]?.takeIf(String::isNotBlank) ?: "v1",
+                maxOrderPriceDeviationPct = priceDeviation,
                 redisUrl = redisUrl,
                 rabbitUrl = rabbitUrl,
                 bootstrapAdminEmail = bootstrapEmail,
@@ -136,7 +178,8 @@ data class AppConfig(
                 seedMarketMaker = seedMarketMaker,
                 seedDemoFunds = seedDemoFunds,
                 marketFeedMode = marketFeedMode,
-                istfinApiKey = istfinApiKey,
+                bistSimulationEnabled = bistSimulationEnabled,
+                usSimulationEnabled = usSimulationEnabled,
                 marketMakerPassword =
                     envVars["MARKET_MAKER_PASSWORD"]
                         ?.takeIf(String::isNotBlank)
@@ -144,7 +187,7 @@ data class AppConfig(
                 binanceSpotTestnetApiKey = binanceTestnetKey,
                 binanceSpotTestnetSecret = binanceTestnetSecret,
                 publicSignupEnabled =
-                    (envVars["PUBLIC_SIGNUP_ENABLED"] ?: "false").toBooleanStrictOrNull()
+                    (envVars["PUBLIC_SIGNUP_ENABLED"] ?: "true").toBooleanStrictOrNull()
                         ?: error("PUBLIC_SIGNUP_ENABLED must be true or false"),
                 googleWebClientId = envVars["GOOGLE_WEB_CLIENT_ID"]?.takeIf(String::isNotBlank),
                 googleDesktopClientId = envVars["GOOGLE_DESKTOP_CLIENT_ID"]?.takeIf(String::isNotBlank),
@@ -153,6 +196,12 @@ data class AppConfig(
                         ",",
                     ).map(String::trim).filter(String::isNotBlank),
                 observabilityToken = envVars["OBSERVABILITY_TOKEN"]?.takeIf(String::isNotBlank),
+                smtpHost = smtpHost,
+                smtpPort = envVars["SMTP_PORT"]?.toIntOrNull() ?: 587,
+                smtpUsername = smtpUsername,
+                smtpPassword = smtpPassword,
+                smtpFrom = smtpFrom,
+                publicBaseUrl = publicBaseUrl,
             )
         }
 

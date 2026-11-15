@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,7 +78,13 @@ internal fun AssistantTab(
     var pendingOrderDraft by remember { viewModel.pendingOrderDraft }
     var confirmOrderDraft by remember { viewModel.confirmOrderDraft }
     var orderConfirmPassword by remember { viewModel.orderConfirmPassword }
-    LaunchedEffect(Unit) { runCatching { enabled = api.assistantStatus().enabled } }
+    var quota by remember { mutableStateOf<AssistantQuotaDto?>(null) }
+    var consentBusy by remember { mutableStateOf(false) }
+    var consentError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { enabled = api.assistantStatus().enabled }
+        runCatching { quota = api.assistantQuota() }
+    }
     LaunchedEffect(messages.size, busy) { if (messages.isNotEmpty()) listState.animateScrollToItem(0) }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -115,6 +122,58 @@ internal fun AssistantTab(
             color = ArgentMuted,
             fontSize = 10.sp,
         )
+        Surface(color = ArgentPanelAlt, shape = RoundedCornerShape(9.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
+                Text(
+                    if (language == "en") {
+                        "AI credits: ${quota?.remainingCredits ?: "…"} · 5 welcome + 1 per UTC day"
+                    } else {
+                        "AI kredisi: ${quota?.remainingCredits ?: "…"} · 5 başlangıç + UTC gününde 1"
+                    },
+                    color = ArgentMuted,
+                    fontSize = 10.sp,
+                )
+                if (quota?.consented != true) {
+                    Text(
+                        if (language == "en") {
+                            "Before chat, your question and the minimum account, order and market context needed to answer it are sent to ARGENT's configured AI provider (Groq by default). Your name, email and account ID are not sent."
+                        } else {
+                            "Sohbet öncesinde sorunuz ve yanıt için gereken asgari hesap, emir ve piyasa bağlamı ARGENT'in yapılandırılmış AI sağlayıcısına (varsayılan Groq) gönderilir. Adınız, e-postanız ve hesap kimliğiniz gönderilmez."
+                        },
+                        color = ArgentMuted,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                    TextButton(
+                        enabled = !consentBusy,
+                        onClick = {
+                            consentBusy = true
+                            consentError = null
+                            scope.launch {
+                                runCatching { api.setAssistantConsent(true) }
+                                    .onSuccess { quota = it }
+                                    .onFailure { consentError = it.message }
+                                consentBusy = false
+                            }
+                        },
+                    ) { Text(if (language == "en") "Allow AI data use" else "AI veri kullanımına izin ver") }
+                } else {
+                    TextButton(
+                        enabled = !consentBusy,
+                        onClick = {
+                            consentBusy = true
+                            scope.launch {
+                                runCatching { api.setAssistantConsent(false) }
+                                    .onSuccess { quota = it }
+                                    .onFailure { consentError = it.message }
+                                consentBusy = false
+                            }
+                        },
+                    ) { Text(if (language == "en") "Withdraw consent" else "İzni geri çek") }
+                }
+                consentError?.let { Text(it, color = ArgentGold, fontSize = 10.sp) }
+            }
+        }
         if (messages.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
                 Text(
@@ -229,7 +288,7 @@ internal fun AssistantTab(
                 colors = fieldColors(),
             )
             Button(
-                enabled = !busy && prompt.isNotBlank() && (enabled != false || looksLikeOrderDraftRequest(prompt)),
+                enabled = !busy && prompt.isNotBlank() && (looksLikeOrderDraftRequest(prompt) || (enabled != false && quota?.consented == true && (quota?.remainingCredits ?: 0) > 0)),
                 onClick = {
                     val question = prompt.trim()
                     prompt = ""
@@ -288,6 +347,7 @@ internal fun AssistantTab(
                                     }
                             }
                         } finally {
+                            runCatching { quota = api.assistantQuota() }
                             busy = false
                         }
                     }

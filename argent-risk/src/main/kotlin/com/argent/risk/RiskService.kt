@@ -14,6 +14,7 @@ import java.math.RoundingMode
 class RiskService(
     private val ledger: LedgerService,
     private val marketBuyBuffer: BigDecimal = BigDecimal("1.05"),
+    private val maxPriceDeviationPct: BigDecimal = BigDecimal("20"),
 ) {
     data class RiskCheckResult(
         val allowed: Boolean,
@@ -44,11 +45,35 @@ class RiskService(
         if (order.type == OrderType.MARKET && order.price != null) {
             return RiskCheckResult(false, "Market orders must not include a client-supplied price")
         }
+        val conditional = order.type in setOf(OrderType.STOP, OrderType.STOP_LIMIT, OrderType.TRAILING_STOP)
+        if (order.type == OrderType.TRAILING_STOP) {
+            val trail = order.trailPercent?.toBigDecimalOrNull()
+            if (order.side != OrderSide.SELL) return RiskCheckResult(false, "Trailing stop currently supports SELL positions only")
+            if (trail == null || trail.signum() <= 0 || trail > BigDecimal("20")) {
+                return RiskCheckResult(false, "Trailing percent must be greater than 0 and at most 20")
+            }
+            if (lastPrice == null || lastPrice.signum() <= 0) return RiskCheckResult(false, "Trailing stop requires a current reference price")
+        } else if (order.trailPercent != null) {
+            return RiskCheckResult(false, "Trailing percent is only valid for TRAILING_STOP orders")
+        }
+        if (conditional && order.stopPrice.isNullOrBlank()) {
+            return RiskCheckResult(false, "Stop price is required for ${order.type}")
+        }
+        if (!conditional && order.stopPrice != null) {
+            return RiskCheckResult(false, "Stop price is only valid for STOP and STOP_LIMIT orders")
+        }
         if (!aligned(order.quantityBd(), BigDecimal(instrument.lotSize))) {
             return RiskCheckResult(false, "Quantity must be a multiple of lot ${instrument.lotSize}")
         }
-        if (order.type != OrderType.MARKET && (order.price == null || order.priceBd() <= BigDecimal.ZERO)) {
+        val requiresLimitPrice = order.type in setOf(OrderType.LIMIT, OrderType.IOC, OrderType.FOK, OrderType.STOP_LIMIT)
+        if (requiresLimitPrice && (order.price == null || order.priceBd() <= BigDecimal.ZERO)) {
             return RiskCheckResult(false, "Price required for ${order.type}")
+        }
+        if (order.type == OrderType.STOP && order.price != null) {
+            return RiskCheckResult(false, "STOP orders use stopPrice and must not include limit price")
+        }
+        if (order.stopPrice?.let { !validDecimal(it) || it.toBigDecimalOrNull()?.signum() != 1 } == true) {
+            return RiskCheckResult(false, "Stop price must be a positive NUMERIC(36,18) value")
         }
         if (order.price?.let { !validDecimal(it) } == true) {
             return RiskCheckResult(
@@ -56,8 +81,18 @@ class RiskService(
                 "Price must fit NUMERIC(36,18): at most 18 integer digits and 18 decimal places",
             )
         }
-        if (order.type != OrderType.MARKET && !aligned(order.priceBd(), BigDecimal(instrument.tickSize))) {
+        if (order.price != null && !aligned(order.priceBd(), BigDecimal(instrument.tickSize))) {
             return RiskCheckResult(false, "Price must be a multiple of tick ${instrument.tickSize}")
+        }
+        if (order.stopPrice != null && !aligned(BigDecimal(order.stopPrice), BigDecimal(instrument.tickSize))) {
+            return RiskCheckResult(false, "Stop price must be a multiple of tick ${instrument.tickSize}")
+        }
+        val riskReferencePrice = if (conditional) BigDecimal(order.stopPrice!!) else order.priceBd()
+        if ((order.type != OrderType.MARKET || conditional) && lastPrice != null && lastPrice.signum() > 0) {
+            val deviationPct = riskReferencePrice.subtract(lastPrice).abs().multiply(BigDecimal("100")).divide(lastPrice, 8, RoundingMode.HALF_UP)
+            if (deviationPct > maxPriceDeviationPct) {
+                return RiskCheckResult(false, "Limit price deviates ${deviationPct.stripTrailingZeros().toPlainString()}% from the reference price; maximum is ${maxPriceDeviationPct.toPlainString()}%")
+            }
         }
 
         val (asset, amount) =
@@ -66,10 +101,13 @@ class RiskService(
                     val px =
                         when (order.type) {
                             OrderType.MARKET -> lastPrice ?: return RiskCheckResult(false, "No mark price for market buy")
+                            OrderType.STOP -> BigDecimal(order.stopPrice!!)
+                            OrderType.STOP_LIMIT -> order.priceBd()
+                            OrderType.TRAILING_STOP -> BigDecimal(order.stopPrice!!)
                             else -> order.priceBd()
                         }
                     val notional = px.multiply(order.quantityBd())
-                    val padded = if (order.type == OrderType.MARKET) notional.multiply(marketBuyBuffer) else notional
+                    val padded = if (order.type == OrderType.MARKET || order.type == OrderType.STOP) notional.multiply(marketBuyBuffer) else notional
                     instrument.quoteAsset to padded
                 }
                 OrderSide.SELL -> instrument.baseAsset to order.quantityBd()
@@ -190,6 +228,7 @@ class RiskService(
             riskScore = score,
             valuations = valuations,
             usdValuation = usdValuation,
+            usdPerQuote = usdPerQuoteAsset.mapValues { (_, rate) -> rate.setScale(10, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() },
         )
     }
 

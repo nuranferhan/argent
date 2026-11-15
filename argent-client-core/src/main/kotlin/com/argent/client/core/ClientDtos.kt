@@ -17,6 +17,8 @@ data class GoogleAuthConfigDto(
 
 @Serializable data class GoogleLoginRequestDto(val idToken: String, val nonce: String)
 
+@Serializable data class DeviceNotificationTokenRequestDto(val token: String, val provider: String = "FCM")
+
 @Serializable
 data class InvitationRegistrationRequest(
     val email: String,
@@ -120,9 +122,32 @@ data class BinanceTestnetStatusDto(
 
 @Serializable data class EmptyRequest(val unused: String = "")
 
+@Serializable data class OcoOrderRequestDto(
+    val symbol: String,
+    val side: String,
+    val quantity: String,
+    val takeProfitTrigger: String,
+    val takeProfitLimit: String,
+    val stopLossTrigger: String,
+    val stopLossLimit: String,
+    val clientOrderId: String,
+    val groupType: String = "OCO",
+)
+
+@Serializable data class OcoOrderDto(
+    val groupId: String,
+    val takeProfitOrderId: String,
+    val stopLossOrderId: String,
+    val status: String,
+    val reservedAsset: String,
+    val reservedAmount: String,
+    val groupType: String = "OCO",
+)
+
 @Serializable data class LoginRequest(val email: String, val password: String)
 
 @Serializable data class RefreshRequest(val refreshToken: String)
+@Serializable data class AccountEmailRequestDto(val email: String)
 
 @Serializable data class LogoutResponse(val revoked: Boolean)
 
@@ -169,6 +194,8 @@ data class TickerDto(
     val volume24h: String? = null,
     val source: String? = null,
     val timestamp: Long = 0,
+    val dailyChange: String? = null,
+    val dailyChangePercent: String? = null,
 )
 
 @Serializable data class TechnicalAnalysisDto(
@@ -176,6 +203,13 @@ data class TickerDto(
     val currentPrice: String? = null,
     val sma20: String? = null,
     val sma50: String? = null,
+    val ema12: String? = null,
+    val ema26: String? = null,
+    val macd: String? = null,
+    val macdSignal: String? = null,
+    val bollingerUpper20: String? = null,
+    val bollingerLower20: String? = null,
+    val vwap: String? = null,
     val rsi14: String? = null,
     val change20Pct: String? = null,
     val support30: String? = null,
@@ -188,9 +222,11 @@ data class TickerDto(
 
 @Serializable
 data class ExternalMarketStatusDto(
-    val provider: String = "Finnhub",
+    val provider: String = "ARGENT",
     val configured: Boolean,
     val planNote: String = "",
+    val bistMode: String = "SIMULATED",
+    val usEquityMode: String = "SIMULATED",
 )
 
 @Serializable data class ExternalQuoteDto(
@@ -200,7 +236,7 @@ data class ExternalMarketStatusDto(
     val changePercent: String? = null,
     val previousClose: String? = null,
     val timestamp: Long,
-    val source: String = "Finnhub",
+    val source: String = "argent-sim",
     val currency: String = "USD",
 )
 
@@ -289,6 +325,7 @@ data class PositionDto(
     val riskScore: Int = 0,
     val valuations: List<PortfolioValuationDto> = emptyList(),
     val usdValuation: PortfolioUsdValuationDto? = null,
+    val usdPerQuote: Map<String, String> = emptyMap(),
 )
 
 @Serializable data class OrderDto(
@@ -305,6 +342,9 @@ data class PositionDto(
     val status: String,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    val stopPrice: String? = null,
+    val triggered: Boolean = false,
+    val trailPercent: String? = null,
 )
 
 @Serializable data class TradeDto(
@@ -320,6 +360,18 @@ data class PositionDto(
 )
 
 @Serializable data class AssistantStatusDto(val enabled: Boolean, val provider: String, val model: String? = null)
+
+@Serializable data class AssistantQuotaDto(
+    val consented: Boolean,
+    val welcomeCredits: Int,
+    val dailyCredits: Int,
+    val remainingCredits: Int,
+    val dailyTokenBudget: Long,
+    val dailyTokensUsed: Long,
+    val policyVersion: String,
+)
+
+@Serializable data class AssistantConsentRequestDto(val accepted: Boolean)
 
 @Serializable data class AssistantAlertsDto(
     val alerts: List<String>,
@@ -373,6 +425,8 @@ data class PositionDto(
     val price: String? = null,
     val quantity: String,
     val clientOrderId: String? = null,
+    val stopPrice: String? = null,
+    val trailPercent: String? = null,
 )
 
 @Serializable data class OrderResultDto(

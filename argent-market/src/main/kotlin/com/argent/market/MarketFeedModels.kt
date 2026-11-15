@@ -14,6 +14,10 @@ data class TickerUpdate(
     val volume24h: String? = null,
     val source: String,
     val timestamp: Long = System.currentTimeMillis(),
+    val dailyChange: String? = null,
+    val dailyChangePercent: String? = null,
+    /** Volume for this candle/observation interval; unlike volume24h this can be used for VWAP. */
+    val intervalVolume: String? = null,
 )
 
 @Serializable
@@ -28,7 +32,19 @@ data class BistReplayStatus(
 enum class MarketFeedMode {
     SIMULATED,
     BINANCE_PUBLIC,
-    ISTFIN_BIST,
+}
+
+/** Server-side provider boundary; clients consume normalized ticker updates only. */
+interface MarketDataProvider {
+    val source: String
+}
+
+interface StreamingMarketDataProvider : MarketDataProvider {
+    suspend fun collect(symbols: List<String>, publish: suspend (TickerUpdate) -> Unit)
+}
+
+interface SnapshotMarketDataProvider : MarketDataProvider {
+    suspend fun fetch(symbols: List<String>): List<TickerUpdate>
 }
 
 internal data class BistHistoricalRow(
@@ -44,7 +60,6 @@ internal class StochasticPriceGenerator(
     seed: Long,
 ) {
     private val priceRandom = java.util.Random(seed)
-    private val volumeRandom = java.util.Random(seed xor 0x51A7L)
     private val volatility = if (instrument.assetClass == AssetClass.CRYPTO) 0.0012 else 0.00035
 
     fun nextPrice(previous: BigDecimal): BigDecimal {
@@ -54,22 +69,4 @@ internal class StochasticPriceGenerator(
             .setScale(instrument.priceScale, RoundingMode.HALF_UP)
     }
 
-    fun nextVolume(): String =
-        BigDecimal.valueOf(volumeRandom.nextDouble(100.0, 100_000.0))
-            .setScale(instrument.qtyScale.coerceAtMost(6), RoundingMode.HALF_UP).toPlainString()
 }
-
-@Serializable
-internal data class BinanceCombined(
-    val stream: String? = null,
-    val data: BinanceTicker? = null,
-)
-
-@Serializable
-internal data class BinanceTicker(
-    val s: String? = null,
-    val c: String? = null,
-    val b: String? = null,
-    val a: String? = null,
-    val v: String? = null,
-)

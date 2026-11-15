@@ -100,7 +100,7 @@ internal fun BottomDock(
         when (tab) {
             0 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else PortfolioTab(portfolio, tickers)
             1 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else OrdersTab(orders, api, scope, onFlash)
-            2 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else TradesTab(fills, orders)
+            2 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else TradesTab(fills, orders, api, scope, onFlash)
             3 -> ExternalMarketsTab(api, scope, onFlash, blotter, marketRefreshSeconds, guestMode, onRequireLogin)
             else ->
                 if (guestMode) {

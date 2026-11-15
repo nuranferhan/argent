@@ -27,9 +27,9 @@ internal fun io.ktor.server.routing.Route.registerPriceAlertRoutes(ctx: GatewayR
                 val request = call.receive<CreatePriceAlertRequest>()
                 val symbol = request.symbol.trim().uppercase()
                 val direction = request.direction.trim().uppercase()
-                require(
-                    externalMarketData.status().configured,
-                ) { "Gerçek fiyat alarmı için FINNHUB_API_KEY yapılandırılmalı" }
+                require(externalMarketData.status().usEquityMode == "SIMULATED") {
+                    "ABD simülasyon kotasyonu devre dışı; fiyat alarmı kurulamıyor"
+                }
                 require(
                     Instruments.all.any {
                         it.symbol == symbol && it.assetClass == AssetClass.US_EQUITY && it.active

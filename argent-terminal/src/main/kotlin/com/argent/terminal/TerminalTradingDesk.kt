@@ -37,7 +37,10 @@ import com.argent.client.core.instruments
 import com.argent.client.core.orderBookFlow
 import com.argent.client.core.orderUpdatesFlow
 import com.argent.client.core.orders
+import com.argent.client.core.me
 import com.argent.client.core.placeOrder
+import com.argent.client.core.placeOcoOrder
+import com.argent.client.core.OcoOrderRequestDto
 import com.argent.client.core.portfolio
 import com.argent.client.core.publicTrades
 import com.argent.client.core.technicalAnalysis
@@ -80,9 +83,13 @@ internal fun TradingDesk(
     var tab by remember { mutableStateOf(0) }
     var bottomDockHeight by remember { mutableStateOf(420.dp) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var exploreSection by remember { mutableStateOf<String?>(null) }
     var side by remember { mutableStateOf("BUY") }
     var type by remember { mutableStateOf("LIMIT") }
     var price by remember { mutableStateOf("") }
+    var stopPrice by remember { mutableStateOf("") }
+    var trailPercent by remember { mutableStateOf("2") }
+    var ocoPrices by remember { mutableStateOf(listOf("", "", "", "")) }
     var qty by remember { mutableStateOf("10") }
     var flash by remember { mutableStateOf<String?>(null) }
     var health by remember { mutableStateOf("…") }
@@ -190,6 +197,7 @@ internal fun TradingDesk(
             onMeChanged = onMeChanged,
             onWorkspaceClosed = onLogout,
             onSettings = { settingsOpen = true },
+            onExplore = { exploreSection = it },
         )
         flash?.let {
             Text(
@@ -217,6 +225,9 @@ internal fun TradingDesk(
                     side = side,
                     type = type,
                     price = price,
+                    stopPrice = stopPrice,
+                    trailPercent = trailPercent,
+                    ocoPrices = ocoPrices,
                     qty = qty,
                     submitting = orderSubmitting,
                     onSide = {
@@ -225,12 +236,16 @@ internal fun TradingDesk(
                     },
                     onType = {
                         type = it
-                        if (it == "MARKET") price = ""
+                        if (it == "MARKET" || it in setOf("STOP", "TRAILING_STOP")) price = ""
+                        if (it !in setOf("STOP", "STOP_LIMIT")) stopPrice = ""
                     },
                     onPrice = { price = it },
+                    onStopPrice = { stopPrice = it },
+                    onTrailPercent = { trailPercent = it },
+                    onOcoPrice = { index, value -> ocoPrices = ocoPrices.toMutableList().also { it[index] = value } },
                     onQty = { qty = it },
                     onSubmit = {
-                        val fingerprint = listOf(symbol, side, type, price, qty).joinToString("|")
+                        val fingerprint = listOf(symbol, side, type, price, stopPrice, trailPercent, qty).joinToString("|")
                         if (fingerprint != orderRequestFingerprint) {
                             orderRequestFingerprint = fingerprint
                             orderRequestId = UUID.randomUUID().toString()
@@ -247,6 +262,8 @@ internal fun TradingDesk(
                                         qty,
                                         price.ifBlank { null },
                                         idempotencyKey,
+                                        stopPrice.ifBlank { null },
+                                        trailPercent.takeIf { type == "TRAILING_STOP" },
                                     )
                                 flash = "${result.status}  filled=${result.filledQuantity}  ${result.reason}".trim()
                                 portfolio = api.portfolio()
@@ -262,15 +279,39 @@ internal fun TradingDesk(
                             }
                         }
                     },
+                    onOcoSubmit = {
+                        val fingerprint = listOf(symbol, side, type, qty, ocoPrices.joinToString()).joinToString("|")
+                        if (fingerprint != orderRequestFingerprint) {
+                            orderRequestFingerprint = fingerprint
+                            orderRequestId = UUID.randomUUID().toString()
+                        }
+                        orderSubmitting = true
+                        scope.launch {
+                            try {
+                                val groupType = type
+                                val result = api.placeOcoOrder(OcoOrderRequestDto(symbol, side, qty, ocoPrices[0], ocoPrices[1], ocoPrices[2], ocoPrices[3], orderRequestId, groupType))
+                                flash = "$groupType ${result.status} · ${result.reservedAmount} ${result.reservedAsset} rezerve edildi"
+                                orders = api.orders()
+                                portfolio = api.portfolio()
+                                orderRequestFingerprint = null
+                            } catch (error: Exception) { flash = error.message ?: "OCO emri gönderilemedi." }
+                            finally { orderSubmitting = false }
+                        }
+                    },
                 )
             }
         }
         if (settingsOpen) {
-            SettingsDialog(me, darkTheme, fontScale, refreshSeconds, marketRefreshSeconds, LocalUiLanguage.current, {
+            SettingsDialog(me, api, darkTheme, fontScale, refreshSeconds, marketRefreshSeconds, LocalUiLanguage.current, {
                 settingsOpen = false
-            }, onSettingsPreview, onLanguagePreview, onSettingsCancel, onSettingsSave)
+            }, onSettingsPreview, onLanguagePreview, onSettingsCancel, onSettingsSave, {
+                scope.launch {
+                    runCatching { onMeChanged(api.me()); portfolio = api.portfolio(); orders = api.orders() }
+                        .onFailure { flash = it.message }
+                }
+            })
         }
-        BottomDock(
+        if (exploreSection == null) BottomDock(
             tab = tab,
             onTab = { tab = it },
             height = bottomDockHeight,
@@ -291,6 +332,16 @@ internal fun TradingDesk(
             marketRefreshSeconds = marketRefreshSeconds,
             guestMode = guestMode,
             onRequireLogin = { flash = loginRequiredMessage },
+            onFlash = { flash = it },
+        ) else PhaseFourPanel(
+            section = exploreSection!!,
+            api = api,
+            instruments = instruments,
+            tickers = tickers,
+            guestMode = guestMode,
+            height = bottomDockHeight,
+            onHeightChange = { bottomDockHeight = it },
+            onClose = { exploreSection = null },
             onFlash = { flash = it },
         )
     }

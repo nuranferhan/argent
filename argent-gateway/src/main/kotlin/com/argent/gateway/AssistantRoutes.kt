@@ -2,6 +2,8 @@ package com.argent.gateway
 
 import com.argent.common.domain.Instruments
 import com.argent.gateway.api.AssistantAlertsResponse
+import com.argent.gateway.api.AssistantConsentRequest
+import com.argent.gateway.api.AssistantQuotaResponse
 import com.argent.gateway.api.AssistantOrderDraftRequest
 import com.argent.gateway.api.AssistantQuestionRequest
 import com.argent.gateway.api.AssistantStatusResponse
@@ -34,8 +36,20 @@ internal fun io.ktor.server.routing.Route.registerAssistantRoutes(ctx: GatewayRo
                     ),
                 )
             }
+            get("/api/v1/assistant/quota") {
+                val p = call.requireArgentPrincipal()
+                call.respond(assistantQuota.snapshot(p.userId).toAssistantQuotaResponse())
+            }
+            post("/api/v1/assistant/consent") {
+                val p = call.requireArgentPrincipal()
+                val body = call.receive<AssistantConsentRequest>()
+                call.respond(assistantQuota.setConsent(p.userId, body.accepted).toAssistantQuotaResponse())
+            }
             get("/api/v1/assistant/alerts") {
                 val p = call.requireArgentPrincipal()
+                if (!auth.isEmailVerified(p.userId)) {
+                    return@get call.respond(HttpStatusCode.Forbidden, ErrorResponse("E-posta adresini doğruladıktan sonra ARGENT AI kullanılabilir."))
+                }
                 val requestedSymbol =
                     call.request.queryParameters["symbol"]?.trim()?.uppercase()?.takeIf(
                         String::isNotBlank,
@@ -71,6 +85,9 @@ internal fun io.ktor.server.routing.Route.registerAssistantRoutes(ctx: GatewayRo
             }
             post("/api/v1/assistant/chat") {
                 val p = call.requireArgentPrincipal()
+                if (!auth.isEmailVerified(p.userId)) {
+                    return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("E-posta adresini doğruladıktan sonra ARGENT AI kullanılabilir."))
+                }
                 if (!assistant.enabled) {
                     return@post call.respond(
                         HttpStatusCode.ServiceUnavailable,
@@ -89,6 +106,17 @@ internal fun io.ktor.server.routing.Route.registerAssistantRoutes(ctx: GatewayRo
                 if (symbol != null && Instruments.all.none { it.symbol == symbol }) {
                     return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse("Bilinmeyen sembol: $symbol"))
                 }
+                val estimatedTokens = (2_000L + question.length / 3L + 700L).coerceAtMost(5_000L)
+                val reservation = assistantQuota.reserve(p.userId, estimatedTokens)
+                if (reservation is com.argent.gateway.assistant.ReserveResult.Denied) {
+                    val message = when (reservation.reason) {
+                        "CONSENT_REQUIRED" -> "ARGENT AI sohbeti için hesap verilerinin sağlayıcı Groq'a gönderilmesine önce izin verin."
+                        "GLOBAL_BUDGET" -> "ARGENT AI günlük sistem kullanım sınırına ulaştı. Kota UTC gününde yenilenir."
+                        else -> "AI krediniz bitti. Ücretsiz günlük hakkınız UTC gününde yenilenir."
+                    }
+                    return@post call.respond(HttpStatusCode.TooManyRequests, ErrorResponse(message))
+                }
+                reservation as com.argent.gateway.assistant.ReserveResult.Allowed
                 val ticker = symbol?.let(market::lastTicker)
                 val draftOrder =
                     runCatching {
@@ -127,6 +155,7 @@ internal fun io.ktor.server.routing.Route.registerAssistantRoutes(ctx: GatewayRo
                             responseLanguage = request.language,
                         )
                     }.getOrElse {
+                        assistantQuota.refund(p.userId, reservation.reservation, estimatedTokens)
                         log.warn("Read-only ARGENT AI request failed: {}", it.message)
                         return@post call.respond(
                             HttpStatusCode.BadGateway,
@@ -137,6 +166,9 @@ internal fun io.ktor.server.routing.Route.registerAssistantRoutes(ctx: GatewayRo
             }
             post("/api/v1/assistant/order-drafts") {
                 val p = call.requireArgentPrincipal()
+                if (!auth.isEmailVerified(p.userId)) {
+                    return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("E-posta adresini doğruladıktan sonra ARGENT AI kullanılabilir."))
+                }
                 if (p.tenantRole !in setOf(TenantRole.OWNER, TenantRole.ADMIN, TenantRole.TRADER)) {
                     return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("Trading permission required"))
                 }
@@ -187,3 +219,14 @@ internal fun io.ktor.server.routing.Route.registerAssistantRoutes(ctx: GatewayRo
         }
     }
 }
+
+private fun com.argent.gateway.assistant.AssistantQuotaSnapshot.toAssistantQuotaResponse() =
+    AssistantQuotaResponse(
+        consented = consented,
+        welcomeCredits = welcomeCredits,
+        dailyCredits = dailyCredits,
+        remainingCredits = remainingCredits,
+        dailyTokenBudget = dailyTokenBudget,
+        dailyTokensUsed = dailyTokensUsed,
+        policyVersion = "2026-11-v1",
+    )

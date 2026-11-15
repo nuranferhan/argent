@@ -9,6 +9,7 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -17,10 +18,16 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
-class ArgentApi(var baseUrl: String = "http://127.0.0.1:8080") {
-    var token: String? = null
-    internal var refreshToken: String? = null
+class ArgentApi(
+    var baseUrl: String = "http://127.0.0.1:8080",
+    initialTokens: Pair<String, String>? = null,
+    private val tokenPersistence: (String?, String?) -> Unit = { _, _ -> },
+    internal val deviceId: String = UUID.randomUUID().toString(),
+) {
+    var token: String? = initialTokens?.first
+    internal var refreshToken: String? = initialTokens?.second
     internal val newsImageCache =
         object : LinkedHashMap<String, ByteArray>(16, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?): Boolean = size > 16
@@ -29,10 +36,12 @@ class ArgentApi(var baseUrl: String = "http://127.0.0.1:8080") {
     fun clearSession() {
         token = null
         refreshToken = null
+        tokenPersistence(null, null)
     }
 
     suspend fun logout() {
         val currentRefreshToken = refreshToken
+        if (token != null) runCatching { unregisterNotificationToken() }
         if (currentRefreshToken != null) {
             runCatching {
                 client.post("$baseUrl/api/v1/auth/logout") {
@@ -80,6 +89,7 @@ class ArgentApi(var baseUrl: String = "http://127.0.0.1:8080") {
         var response =
             client.post("$baseUrl$path") {
                 contentType(ContentType.Application.Json)
+                if (path.startsWith("/api/v1/auth/")) header("X-Argent-Device", deviceId)
                 token?.let { header("Authorization", "Bearer $it") }
                 setBody(body)
             }
@@ -87,6 +97,7 @@ class ArgentApi(var baseUrl: String = "http://127.0.0.1:8080") {
             response =
                 client.post("$baseUrl$path") {
                     contentType(ContentType.Application.Json)
+                    if (path.startsWith("/api/v1/auth/")) header("X-Argent-Device", deviceId)
                     token?.let { header("Authorization", "Bearer $it") }
                     setBody(body)
                 }
@@ -95,9 +106,20 @@ class ArgentApi(var baseUrl: String = "http://127.0.0.1:8080") {
         return response.body()
     }
 
+    internal suspend inline fun <reified B, reified T> put(path: String, body: B): T {
+        val response = client.put("$baseUrl$path") {
+            contentType(ContentType.Application.Json)
+            token?.let { header("Authorization", "Bearer $it") }
+            setBody(body)
+        }
+        if (!response.status.isSuccess()) fail(response.bodyAsText())
+        return response.body()
+    }
+
     internal fun saveTokens(tokens: TokenResponse) {
         token = tokens.accessToken
         refreshToken = tokens.refreshToken
+        tokenPersistence(token, refreshToken)
     }
 
     internal suspend fun refreshSession(): Boolean {

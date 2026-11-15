@@ -1,0 +1,467 @@
+package com.argent.android
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.argent.client.core.ArgentApi
+import com.argent.client.core.ContestDto
+import com.argent.client.core.ContestEntryDto
+import com.argent.client.core.ContestLeaderboardDto
+import com.argent.client.core.contestLeaderboard
+import com.argent.client.core.contests
+import com.argent.client.core.createContest
+import com.argent.client.core.deleteContest
+import com.argent.client.core.reportContest
+import com.argent.client.core.joinContest
+import com.argent.client.core.joinContestWithCode
+import com.argent.client.core.joinPrivateContest
+import com.argent.client.core.me
+import kotlinx.coroutines.launch
+
+private enum class CommunityTab { CONTESTS, LEADERBOARD }
+
+private enum class ContestFilter { ALL, SOON, LIVE, ENDED }
+
+private enum class ContestPhase { SOON, LIVE, ENDED }
+
+private fun ContestDto.phase(now: Long): ContestPhase = when {
+    now < startsAt -> ContestPhase.SOON
+    now >= endsAt -> ContestPhase.ENDED
+    else -> ContestPhase.LIVE
+}
+
+/** The contest the leaderboard opens on: a live one the player joined, any live one, the next upcoming, else the latest. */
+private fun defaultContestId(contests: List<ContestDto>, now: Long): String? =
+    contests.firstOrNull { it.joined && it.phase(now) == ContestPhase.LIVE }?.id
+        ?: contests.firstOrNull { it.phase(now) == ContestPhase.LIVE }?.id
+        ?: contests.filter { it.phase(now) == ContestPhase.SOON }.minByOrNull { it.startsAt }?.id
+        ?: contests.maxByOrNull { it.endsAt }?.id
+
+@Composable
+internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
+    val en = LocalUiLanguage.current == "en"
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableStateOf(CommunityTab.CONTESTS) }
+    var contests by remember { mutableStateOf(emptyList<ContestDto>()) }
+    var loading by remember { mutableStateOf(true) }
+    var inviteCode by remember { mutableStateOf("") }
+    var selectedContestId by remember { mutableStateOf<String?>(null) }
+    var board by remember { mutableStateOf<ContestLeaderboardDto?>(null) }
+    var boardLoading by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var isAdmin by remember { mutableStateOf(false) }
+    var showCreate by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(ContestFilter.ALL) }
+    var reportTarget by remember { mutableStateOf<ContestDto?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun share(text: String) {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }
+        context.startActivity(android.content.Intent.createChooser(send, null))
+    }
+
+    suspend fun reload() {
+        contests = api.contests()
+        if (selectedContestId == null || contests.none { it.id == selectedContestId }) selectedContestId = defaultContestId(contests, System.currentTimeMillis())
+    }
+    LaunchedEffect(Unit) {
+        runCatching { reload() }.onFailure { onMessage(userMessage(it, en)) }
+        loading = false
+    }
+    LaunchedEffect(Unit) {
+        runCatching { api.me() }.onSuccess { isAdmin = it.role == "ADMIN" }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    LaunchedEffect(selectedContestId, tab) {
+        val id = selectedContestId
+        if (tab == CommunityTab.LEADERBOARD && id != null) {
+            boardLoading = true
+            var first = true
+            while (true) {
+                runCatching { api.contestLeaderboard(id) }
+                    .onSuccess { board = it }
+                    .onFailure { if (first) onMessage(userMessage(it, en)) }
+                boardLoading = false
+                first = false
+                if (board?.finalized == true) break
+                kotlinx.coroutines.delay(20_000)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Ink) {
+                Tab(selected = tab == CommunityTab.CONTESTS, onClick = { tab = CommunityTab.CONTESTS }, text = { Text(if (en) "Contests" else "Yarışmalar", fontSize = 12.sp) })
+                Tab(selected = tab == CommunityTab.LEADERBOARD, onClick = { tab = CommunityTab.LEADERBOARD }, text = { Text(if (en) "Leaderboard" else "Sıralama", fontSize = 12.sp) })
+            }
+            when (tab) {
+                CommunityTab.CONTESTS ->
+                    LazyColumn(
+                        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 88.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        item {
+                            Text(
+                                if (en) "Everyone starts from the same baseline equity when the contest begins. Ranking is by percentage return; usernames are shown. Suspicious results are flagged. Entries close one minute before the start." else "Yarışma başladığında herkes aynı başlangıç varlığından başlar. Sıralama yüzde getiriye göredir; kullanıcı adları görünür. Şüpheli sonuçlar işaretlenir. Kayıt, başlangıçtan 1 dakika önce kapanır.",
+                                color = Muted, fontSize = 11.sp,
+                            )
+                        }
+                        item(key = "invite") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(inviteCode, { inviteCode = it.uppercase().take(12) }, Modifier.weight(1f), label = { Text(if (en) "Invite code" else "Davet kodu") }, singleLine = true)
+                                Button(enabled = inviteCode.length >= 4, onClick = {
+                                    scope.launch {
+                                        runCatching { api.joinContestWithCode(inviteCode.trim()); reload() }
+                                            .onSuccess { inviteCode = ""; onMessage(if (en) "Joined contest" else "Yarışmaya katıldın") }
+                                            .onFailure { onMessage(userMessage(it, en)) }
+                                    }
+                                }) { Text(if (en) "Join" else "Katıl") }
+                            }
+                        }
+                        item(key = "filters") {
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(ContestFilter.values().toList(), key = { it.name }) { f ->
+                                    Choice(
+                                        when (f) {
+                                            ContestFilter.ALL -> if (en) "All" else "Hepsi"
+                                            ContestFilter.SOON -> if (en) "Upcoming" else "Yaklaşan"
+                                            ContestFilter.LIVE -> if (en) "Live" else "Canlı"
+                                            ContestFilter.ENDED -> if (en) "Ended" else "Biten"
+                                        },
+                                        filter == f,
+                                    ) { filter = f }
+                                }
+                            }
+                        }
+                        if (loading) item { LoadingSkeleton(2) }
+                        val shown = contests.filter { c ->
+                            when (filter) {
+                                ContestFilter.ALL -> true
+                                ContestFilter.SOON -> c.phase(now) == ContestPhase.SOON
+                                ContestFilter.LIVE -> c.phase(now) == ContestPhase.LIVE
+                                ContestFilter.ENDED -> c.phase(now) == ContestPhase.ENDED
+                            }
+                        }
+                        if (!loading && shown.isEmpty()) item {
+                            EmptyState(
+                                if (en) "No contests here" else "Yarışma yok",
+                                if (isAdmin) (if (en) "Tap + to open the first contest." else "İlk yarışmayı açmak için + düğmesine dokun.") else (if (en) "New contests are coming soon." else "Yeni yarışmalar yakında."),
+                                glyph = "🏁",
+                            )
+                        }
+                        items(shown, key = { it.id }) { contest ->
+                            ContestCard(
+                                contest, now, en, isAdmin,
+                                onJoin = {
+                                    scope.launch {
+                                        runCatching { api.joinContest(contest.id); reload() }
+                                            .onSuccess { onMessage(if (en) "Joined contest" else "Yarışmaya katıldın") }
+                                            .onFailure { onMessage(userMessage(it, en)) }
+                                    }
+                                },
+                                onLeaderboard = { selectedContestId = contest.id; tab = CommunityTab.LEADERBOARD },
+                                onShare = {
+                                    share(
+                                        (if (en) "Join the ARGENT paper-trading contest \"" else "ARGENT simülasyon yarışmasına katıl: \"") + contest.name + "\"" +
+                                            (contest.inviteCode?.let { (if (en) ". Invite code: " else ". Davet kodu: ") + it } ?: ""),
+                                    )
+                                },
+                                onReport = { reportTarget = contest },
+                                onDelete = {
+                                    scope.launch {
+                                        runCatching { api.deleteContest(contest.id); reload() }
+                                            .onSuccess { onMessage(if (en) "Contest removed" else "Yarışma silindi") }
+                                            .onFailure { onMessage(userMessage(it, en)) }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                CommunityTab.LEADERBOARD -> LeaderboardTab(contests, selectedContestId, { selectedContestId = it }, board, boardLoading, en, now, onShare = { share(it) })
+            }
+        }
+        if (isAdmin && tab == CommunityTab.CONTESTS) {
+            FloatingActionButton(
+                onClick = { showCreate = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                containerColor = Gold,
+            ) { Text(if (en) "+ Contest" else "+ Yarışma", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
+        }
+    }
+    if (showCreate) {
+        CreateContestSheet(api, en, onDismiss = { showCreate = false }, onCreated = { created ->
+            showCreate = false
+            scope.launch { runCatching { reload() } }
+            selectedContestId = created.id
+        }, onMessage = onMessage)
+    }
+    reportTarget?.let { target ->
+        var reason by remember(target.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { reportTarget = null },
+            title = { Text(if (en) "Report this contest" else "Yarışmayı bildir") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(target.name, color = Muted, fontSize = 12.sp)
+                    OutlinedTextField(reason, { reason = it.take(300) }, label = { Text(if (en) "What is wrong? (rule violation, offensive name, cheating)" else "Sorun nedir? (kural ihlali, uygunsuz isim, hile)") })
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = reason.trim().length >= 5, onClick = {
+                    reportTarget = null
+                    scope.launch {
+                        runCatching { api.reportContest(target.id, reason.trim()) }
+                            .onSuccess { onMessage(if (en) "Thanks, your report was sent." else "Teşekkürler, bildiriminiz iletildi.") }
+                            .onFailure { onMessage(userMessage(it, en)) }
+                    }
+                }) { Text(if (en) "Send" else "Gönder") }
+            },
+            dismissButton = { TextButton(onClick = { reportTarget = null }) { Text(if (en) "Cancel" else "Vazgeç") } },
+        )
+    }
+}
+
+@Composable
+private fun ContestCard(contest: ContestDto, now: Long, en: Boolean, isAdmin: Boolean, onJoin: () -> Unit, onLeaderboard: () -> Unit, onShare: () -> Unit, onReport: () -> Unit, onDelete: () -> Unit) {
+    val phase = contest.phase(now)
+    val total = (contest.endsAt - contest.startsAt).coerceAtLeast(1L)
+    val progress = ((now - contest.startsAt).toFloat() / total).coerceIn(0f, 1f)
+    val (badgeText, badgeColor) =
+        when (phase) {
+            ContestPhase.SOON -> (if (en) "Soon" else "Yakında") to Gold
+            ContestPhase.LIVE -> (if (en) "Live" else "Devam ediyor") to Green
+            ContestPhase.ENDED -> (if (en) "Ended" else "Bitti") to Muted
+        }
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(contest.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 2)
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(badgeColor.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                    Text(badgeText, color = badgeColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                }
+            }
+            val lang = if (en) "en" else "tr"
+            Text(
+                when (phase) {
+                    ContestPhase.SOON -> (if (en) "Starts in " else "Başlamasına ") + remainingLabel(contest.startsAt - now, en) + (if (en) "" else " var")
+                    ContestPhase.LIVE -> remainingLabel(contest.endsAt - now, en) + (if (en) " left" else " kaldı")
+                    ContestPhase.ENDED -> (if (en) "Ended " else "Bitiş: ") + fmt(contest.endsAt, lang)
+                },
+                color = AppText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            )
+            if (phase == ContestPhase.LIVE) {
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Line)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceAtLeast(0.02f)).background(Green))
+                }
+            }
+            Text(
+                "${fmt(contest.startsAt, lang)} → ${fmt(contest.endsAt, lang)}",
+                color = Muted, fontSize = 10.sp,
+            )
+            if (contest.description.isNotBlank()) Text(contest.description, color = Muted, fontSize = 11.sp, maxLines = 3)
+            Text(
+                listOfNotNull(
+                    contest.allowedMarkets.takeIf { it.isNotEmpty() }?.joinToString("/"),
+                    "${if (en) "Commission" else "Komisyon"} ${contest.commissionBps} bps",
+                    (if (en) "Short " else "Açığa satış ") + if (contest.shortAllowed) "✓" else "✗",
+                    (if (en) "Margin " else "Marjin ") + if (contest.marginAllowed) "✓" else "✗",
+                    contest.recurrence.takeIf { it != "NONE" },
+                    if (contest.privateContest) (if (en) "Private" else "Özel") else null,
+                ).joinToString(" · "),
+                color = Muted, fontSize = 10.sp,
+            )
+            Text("${contest.participants} ${if (en) "participants" else "katılımcı"}", color = Muted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (contest.joined) {
+                    Text(if (en) "You joined ✓" else "Katıldın ✓", color = Green, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                } else if (phase == ContestPhase.SOON && now < contest.startsAt - 60_000L) {
+                    Button(onClick = onJoin, modifier = Modifier.weight(1f)) { Text(if (en) "Join" else "Katıl", maxLines = 1) }
+                } else if (phase == ContestPhase.SOON || phase == ContestPhase.LIVE) {
+                    Text(if (en) "Registration closed" else "Kayıt kapandı", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                } else {
+                    Box(Modifier.weight(1f))
+                }
+                androidx.compose.material3.OutlinedButton(onClick = onLeaderboard) { Text(if (en) "Leaderboard" else "Sıralama", maxLines = 1, softWrap = false) }
+            }
+            contest.inviteCode?.let { code ->
+                Text((if (en) "Invite code: " else "Davet kodu: ") + code, color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onShare) { Text(if (en) "Share" else "Paylaş", fontSize = 12.sp) }
+                if (!isAdmin) TextButton(onClick = onReport) { Text(if (en) "Report" else "Bildir", fontSize = 12.sp, color = Muted) }
+                if (isAdmin && phase == ContestPhase.SOON) TextButton(onClick = onDelete) { Text(if (en) "Delete" else "Sil", fontSize = 12.sp, color = Red) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardTab(
+    contests: List<ContestDto>,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
+    board: ContestLeaderboardDto?,
+    loading: Boolean,
+    en: Boolean,
+    now: Long,
+    onShare: (String) -> Unit = {},
+) {
+    Column(Modifier.fillMaxSize()) {
+        if (contests.isEmpty()) {
+            Column(Modifier.padding(16.dp)) {
+                EmptyState(if (en) "No open contests" else "Açık yarışma yok", if (en) "New contests are coming soon." else "Yeni yarışmalar yakında.", glyph = "🏁")
+            }
+            return@Column
+        }
+        androidx.compose.foundation.lazy.LazyRow(
+            Modifier.padding(top = 12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(contests, key = { it.id }) { c -> Choice(c.name, c.id == selectedId) { onSelect(c.id) } }
+        }
+        val entries = board?.takeIf { it.contest.id == selectedId }?.entries.orEmpty()
+        val me = entries.firstOrNull { it.isMe }
+        LazyColumn(
+            Modifier.weight(1f).padding(horizontal = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val selected = contests.firstOrNull { it.id == selectedId }
+            val phase = selected?.phase(now)
+            item(key = "lbhead") {
+                Text(
+                    when (phase) {
+                        ContestPhase.SOON -> if (en) "Rankings open when the contest starts. Everyone's starting equity is recorded at that moment." else "Sıralama yarışma başlayınca açılır. Herkesin başlangıç varlığı o anda kaydedilir."
+                        ContestPhase.ENDED -> if (en) "Percentage return · final" else "Yüzde getiri · final"
+                        else -> if (en) "Percentage return · live" else "Yüzde getiri · canlı"
+                    },
+                    color = Muted, fontSize = 11.sp,
+                )
+            }
+            board?.takeIf { it.contest.id == selectedId }?.stats?.takeIf { board.finalized }?.let { st ->
+                item(key = "stats") {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(if (en) "FINAL RESULT" else "SONUÇ", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            st.winner?.let { Text("🏆 $it", fontWeight = FontWeight.Bold) }
+                            Text("${if (en) "Participants" else "Katılımcı"}: ${st.participants} · ${if (en) "ranked" else "sıralı"}: ${st.ranked}" + if (st.flagged > 0) " · ${if (en) "flagged" else "işaretli"}: ${st.flagged}" else "", color = Muted, fontSize = 11.sp)
+                            Text("${if (en) "Average" else "Ortalama"} %${st.averageReturn} · ${if (en) "Median" else "Medyan"} %${st.medianReturn}", color = Muted, fontSize = 11.sp)
+                            Text("${if (en) "Best" else "En iyi"} %${st.bestReturn} · ${if (en) "Worst" else "En kötü"} %${st.worstReturn}", color = Muted, fontSize = 11.sp)
+                            Text("${if (en) "Profitable share" else "Kârda olan"} %${st.profitableShare}", color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            if (me != null && board?.takeIf { it.contest.id == selectedId }?.finalized == true) item(key = "sharecard") {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        val name = board?.contest?.name.orEmpty()
+                        onShare((if (en) "I finished #${me.rank} in the ARGENT contest \"$name\" with ${me.returnPercent}% return." else "ARGENT \"$name\" yarışmasında ${me.rank}. oldum, getiri %${me.returnPercent}."))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (en) "Share my result" else "Sonucumu paylaş") }
+            }
+            if (loading && entries.isEmpty()) item { LoadingSkeleton(3) }
+            if (!loading && entries.isEmpty() && phase != ContestPhase.SOON) item {
+                EmptyState(if (en) "No ranked entrants yet" else "Henüz sıralanan katılımcı yok", if (en) "Entries appear once players join and the contest starts." else "Oyuncular katıldıkça ve yarışma başladıkça sıralama burada görünür.")
+            }
+            val maxAbs = entries.maxOfOrNull { kotlin.math.abs(it.returnPercent.toDoubleOrNull() ?: 0.0) }?.coerceAtLeast(1e-9) ?: 1.0
+            items(entries, key = { it.rank }) { entry -> LeaderboardRow(entry, maxAbs, en) }
+        }
+        if (me != null) {
+            Surface(color = Panel, tonalElevation = 4.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    LeaderboardRow(me, entries.maxOf { kotlin.math.abs(it.returnPercent.toDoubleOrNull() ?: 0.0) }.coerceAtLeast(1e-9), en)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardRow(entry: ContestEntryDto, maxAbs: Double, en: Boolean) {
+    val value = entry.returnPercent.toDoubleOrNull()
+    val medal =
+        when (entry.rank) {
+            1 -> Color(0xFFFFD34D)
+            2 -> Color(0xFFC0C6CF)
+            3 -> Color(0xFFCD8B52)
+            else -> null
+        }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = if (entry.isMe) Gold.copy(alpha = .16f) else Panel),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${entry.rank}", color = medal ?: Muted, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.size(24.dp))
+                Box(Modifier.size(30.dp).clip(CircleShape).background(Line), contentAlignment = Alignment.Center) {
+                    Text(entry.participant.firstOrNull()?.uppercase() ?: "?", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (entry.isMe) "${entry.participant} (${if (en) "you" else "sen"})" else entry.participant,
+                        fontWeight = if (entry.isMe) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+                    )
+                    Text(
+                        "${entry.league} · ${if (en) "Lv" else "Sv"} ${entry.level}" + if (entry.badges.isNotEmpty()) "  " + entry.badges.take(3).joinToString("") else "",
+                        color = leagueColor(entry.league), fontSize = 10.sp, maxLines = 1,
+                    )
+                }
+                PercentBadge(value)
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Line)) {
+                Box(
+                    Modifier.fillMaxHeight()
+                        .fillMaxWidth((kotlin.math.abs(value ?: 0.0) / maxAbs).toFloat().coerceIn(0.02f, 1f))
+                        .background(if ((value ?: 0.0) >= 0) Green else Red),
+                )
+            }
+        }
+    }
+}

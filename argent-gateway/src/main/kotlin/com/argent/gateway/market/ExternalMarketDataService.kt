@@ -2,29 +2,33 @@ package com.argent.gateway.market
 
 import com.argent.common.domain.AssetClass
 import com.argent.common.domain.Instruments
+import com.argent.market.MarketDataService
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import org.slf4j.LoggerFactory
+import org.w3c.dom.Element
+import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
-import java.time.LocalDate
-import java.time.ZoneOffset
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
 
 @Serializable
 data class ExternalQuote(
@@ -34,7 +38,7 @@ data class ExternalQuote(
     val changePercent: String? = null,
     val previousClose: String? = null,
     val timestamp: Long,
-    val source: String = "Finnhub",
+    val source: String = "argent-sim",
     val currency: String = "USD",
 )
 
@@ -42,7 +46,7 @@ data class ExternalQuote(
 data class MarketNewsItem(
     val id: Long,
     val headline: String,
-    val summary: String,
+    val summary: String = "",
     val source: String,
     val url: String,
     val publishedAt: Long,
@@ -51,13 +55,13 @@ data class MarketNewsItem(
     val translatedHeadline: String? = null,
 )
 
-data class ExternalMarketImage(val bytes: ByteArray, val contentType: String)
-
 @Serializable
 data class ExternalMarketStatus(
-    val provider: String = "Finnhub",
-    val configured: Boolean,
-    val planNote: String = "Provider entitlements, API quota and display license apply",
+    val provider: String = "ARGENT market service",
+    val configured: Boolean = true,
+    val planNote: String = "Simulation and public-source feeds",
+    val bistMode: String = "SIMULATED",
+    val usEquityMode: String = "SIMULATED",
 )
 
 @Serializable
@@ -76,302 +80,219 @@ data class PriceAlertResponse(
 )
 
 fun PriceAlert.toResponse() =
-    PriceAlertResponse(
-        id,
-        symbol,
-        direction,
-        threshold,
-        state,
-        createdAt,
-        triggeredAt,
-        triggeredPrice,
-    )
+    PriceAlertResponse(id, symbol, direction, threshold, state, createdAt, triggeredAt, triggeredPrice)
 
-/** Optional, cache-first connector for user-configured personal-use Nasdaq/news access. */
+data class NewsFeed(val name: String, val category: String, val url: String)
+
+interface NewsProvider {
+    suspend fun fetch(): List<MarketNewsItem>
+}
+
+/** Fetches only headlines and metadata from a fixed allowlist of official public RSS/Atom feeds. */
+class OfficialRssNewsProvider(
+    private val feeds: List<NewsFeed> = OFFICIAL_FEEDS,
+) : NewsProvider {
+    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build()
+
+    override suspend fun fetch(): List<MarketNewsItem> = withContext(Dispatchers.IO) {
+        feeds.flatMap { feed -> runCatching { fetchFeed(feed) }.onFailure { log.warn("Official news feed {} unavailable: {}", feed.name, it.message) }.getOrDefault(emptyList()) }
+            .distinctBy { it.url }.sortedByDescending { it.publishedAt }.take(60)
+    }
+
+    private fun fetchFeed(feed: NewsFeed): List<MarketNewsItem> {
+        val uri = URI(feed.url)
+        require(uri.scheme == "https" && uri.host in ALLOWED_NEWS_HOSTS) { "News feed is outside the official-source allowlist" }
+        val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8)).header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
+            .header("User-Agent", "ARGENT-Paper-Trading/1.0 (${System.getenv("ARGENT_CONTACT_EMAIL") ?: "support@example.invalid"})").GET().build()
+        val response = http.send(request, HttpResponse.BodyHandlers.ofByteArray())
+        check(response.statusCode() in 200..299) { "HTTP ${response.statusCode()}" }
+        check(response.body().size <= MAX_FEED_BYTES) { "RSS feed exceeds the size limit" }
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeature("http://xml.org/sax/features/external-general-entities", false)
+            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+            isXIncludeAware = false
+            isExpandEntityReferences = false
+        }
+        val document = factory.newDocumentBuilder().parse(ByteArrayInputStream(response.body()))
+        val items = document.getElementsByTagName("item")
+        val entries = if (items.length > 0) items else document.getElementsByTagName("entry")
+        return buildList {
+            for (index in 0 until entries.length.coerceAtMost(40)) {
+                val element = entries.item(index) as? Element ?: continue
+                val title = element.firstText("title")?.cleanText()?.takeIf(String::isNotBlank) ?: continue
+                val link = element.firstText("link") ?: element.getElementsByTagName("link").item(0)?.let { (it as? Element)?.getAttribute("href") }
+                val safeUrl = link?.trim()?.takeIf { runCatching { URI(it).let { uri -> uri.scheme == "https" && uri.host.isNotBlank() } }.getOrDefault(false) } ?: continue
+                val date = element.firstText("pubDate") ?: element.firstText("published") ?: element.firstText("updated") ?: element.firstText("date")
+                add(MarketNewsItem(stableNewsId(safeUrl), title, source = feed.name, url = safeUrl, publishedAt = parseDate(date), relatedSymbols = feed.category))
+            }
+        }
+    }
+
+    private fun Element.firstText(tag: String): String? = getElementsByTagName(tag).item(0)?.textContent?.takeIf(String::isNotBlank)
+
+    private fun parseDate(value: String?): Long {
+        if (value.isNullOrBlank()) return 0L
+        return runCatching { ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }
+            .recoverCatching { Instant.parse(value).toEpochMilli() }.getOrDefault(0L)
+    }
+
+    private fun String.cleanText() = replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
+
+    private fun stableNewsId(url: String): Long =
+        ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).copyOfRange(0, Long.SIZE_BYTES)).long and Long.MAX_VALUE
+
+    private companion object {
+        val log = LoggerFactory.getLogger(OfficialRssNewsProvider::class.java)
+        const val MAX_FEED_BYTES = 1_500_000
+        val ALLOWED_NEWS_HOSTS = setOf("www.federalreserve.gov", "www.sec.gov", "www.ecb.europa.eu", "www.tcmb.gov.tr")
+        val OFFICIAL_FEEDS = listOf(
+            NewsFeed("Federal Reserve", "markets", "https://www.federalreserve.gov/feeds/press_all.xml"),
+            NewsFeed("U.S. SEC", "equities", "https://www.sec.gov/news/pressreleases.rss"),
+            NewsFeed("European Central Bank", "markets", "https://www.ecb.europa.eu/rss/press.html"),
+            NewsFeed("Türkiye Cumhuriyet Merkez Bankası", "markets", "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS"),
+        )
+    }
+}
+
+/** Server-side market facade. External provider calls never originate from the clients. */
 class ExternalMarketDataService(
-    private val apiKey: String?,
+    private val market: MarketDataService? = null,
+    private val newsProvider: NewsProvider = OfficialRssNewsProvider(),
     private val aiApiKey: String? = System.getenv("ARGENT_AI_API_KEY")?.takeIf(String::isNotBlank),
     private val aiBaseUrl: String = System.getenv("ARGENT_AI_BASE_URL")?.trimEnd('/') ?: "https://api.groq.com/openai/v1",
     private val aiModel: String = System.getenv("ARGENT_AI_MODEL") ?: "openai/gpt-oss-20b",
 ) {
-    private val http =
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4))
-            .followRedirects(HttpClient.Redirect.NEVER).build()
+    private val log = LoggerFactory.getLogger(ExternalMarketDataService::class.java)
+    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER).build()
     private val json = Json { ignoreUnknownKeys = true }
-    private val quoteCache = ConcurrentHashMap<String, Pair<Long, ExternalQuote>>()
-
+    private val translations = ConcurrentHashMap<String, String>()
+    private val failedUntil = ConcurrentHashMap<String, Long>()
     @Volatile private var newsCache: Pair<Long, List<MarketNewsItem>>? = null
-    private val knownImageUrls = ConcurrentHashMap.newKeySet<String>()
-    private val imageCache = ConcurrentHashMap<String, Pair<Long, ExternalMarketImage>>()
-    private val headlineTranslationCache = ConcurrentHashMap<String, Pair<Long, String>>()
-    private val translationBudgetLock = Any()
 
-    @Volatile private var translationBudgetDay = LocalDate.now(ZoneOffset.UTC)
+    fun status() = ExternalMarketStatus(
+        bistMode = market?.bistFeedStatus() ?: "SIMULATED",
+        usEquityMode = market?.usEquityFeedStatus() ?: "SIMULATED",
+    )
 
-    @Volatile private var translationBudgetChars = 0
-
-    fun status() = ExternalMarketStatus(configured = !apiKey.isNullOrBlank())
-
-    suspend fun quote(rawSymbol: String): ExternalQuote {
+    fun quote(rawSymbol: String): ExternalQuote {
         val symbol = normalizeSymbol(rawSymbol)
-        require(Instruments.all.any { it.symbol == symbol && it.assetClass == AssetClass.US_EQUITY && it.active }) {
-            "Nasdaq dış piyasa izleme listesinde desteklenmeyen sembol: $symbol"
+        require(Instruments.all.any { it.symbol == symbol && it.assetClass == AssetClass.US_EQUITY && it.active }) { "Unsupported US equity symbol: $symbol" }
+        val feed = requireNotNull(market) { "Market data is not initialized" }
+        require(feed.simulationEnabled("US_EQUITY")) { "US equity simulation is disabled" }
+        val ticker = feed.lastTicker(symbol)?.takeIf { it.source == "argent-sim" } ?: throw IllegalStateException("No simulated quote is currently available for $symbol")
+        return ExternalQuote(symbol, ticker.price, ticker.dailyChange, ticker.dailyChangePercent, timestamp = ticker.timestamp, source = "argent-sim")
+    }
+
+    private val translationScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val inFlight = ConcurrentHashMap.newKeySet<String>()
+
+    suspend fun news(category: String = "general", language: String = "en"): List<MarketNewsItem> {
+        require(category in NEWS_CATEGORIES) { "Unsupported news category" }
+        val now = System.currentTimeMillis()
+        val items = newsCache?.takeIf { now - it.first < NEWS_CACHE_MS }?.second ?: newsProvider.fetch().also { newsCache = now to it }
+        val filtered = (if (category == "general") items else items.filter { it.relatedSymbols == category || it.relatedSymbols == "markets" })
+            .sortedByDescending { it.publishedAt }
+            .take(MAX_NEWS_ITEMS)
+        val target = if (language.lowercase().startsWith("tr")) "tr" else "en"
+        return translateHeadlines(filtered, target)
+    }
+
+    /**
+     * Returns cached translations immediately. Missing ones are translated in the background; the request waits
+     * at most [FIRST_TRANSLATION_WAIT_MS] so the headlines never block the screen.
+     */
+    private suspend fun translateHeadlines(items: List<MarketNewsItem>, target: String): List<MarketNewsItem> {
+        val now = System.currentTimeMillis()
+        val missing = items.filter {
+            val key = "$target|${it.url}"
+            needsTranslation(it.headline, target) && !translations.containsKey(key) && (failedUntil[key] ?: 0L) < now
         }
-        val now = System.currentTimeMillis()
-        quoteCache[symbol]?.takeIf { now - it.first < QUOTE_CACHE_MS }?.let { return it.second }
-        val payload = get("/quote?symbol=$symbol").jsonObject
-        val price = payload.number("c") ?: throw IllegalStateException("Sağlayıcı $symbol için kullanılabilir fiyat döndürmedi")
-        val timestamp = (payload.number("t")?.toLongOrNull() ?: now / 1000) * 1000
-        val quote =
-            ExternalQuote(
-                symbol = symbol,
-                price = price,
-                change = payload.number("d"),
-                changePercent = payload.number("dp"),
-                previousClose = payload.number("pc"),
-                timestamp = timestamp,
-            )
-        quoteCache[symbol] = now to quote
-        return quote
-    }
-
-    suspend fun news(category: String = "general"): List<MarketNewsItem> {
-        require(category in NEWS_CATEGORIES) { "Haber kategorisi general, forex, crypto veya merger olmalı" }
-        val now = System.currentTimeMillis()
-        if (category == "general") newsCache?.takeIf { now - it.first < NEWS_CACHE_MS }?.let { return it.second }
-        val items =
-            get("/news?category=$category").jsonArray.mapNotNull { element ->
-                val row = element.jsonObject
-                val headline = row["headline"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                val url = row["url"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                if (headline.isBlank() || !url.startsWith("https://")) return@mapNotNull null
-                MarketNewsItem(
-                    id = row["id"]?.jsonPrimitive?.longOrNull ?: url.hashCode().toLong(),
-                    headline = headline,
-                    summary = row["summary"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    source = row["source"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    url = url,
-                    publishedAt = (row["datetime"]?.jsonPrimitive?.longOrNull ?: 0L) * 1000,
-                    relatedSymbols = row["related"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    imageUrl = row["image"]?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("https://") && it.length <= 2048 },
-                )
-            }.take(40)
-        knownImageUrls.clear()
-        knownImageUrls.addAll(items.mapNotNull { it.imageUrl })
-        val translated = translateHeadlines(items)
-        if (category == "general") newsCache = now to translated
-        return translated
-    }
-
-    suspend fun image(rawUrl: String): ExternalMarketImage? {
-        require(rawUrl.length in 1..2048 && rawUrl in knownImageUrls) { "Haber görseli bu akışa ait değil" }
-        imageCache[rawUrl]?.takeIf { System.currentTimeMillis() - it.first < IMAGE_CACHE_MS }?.let { return it.second }
-        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return null
-        if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null || uri.port !in listOf(-1, 443)) return null
-        val request =
-            HttpRequest.newBuilder(
-                uri,
-            ).timeout(Duration.ofSeconds(6)).header("Accept", "image/*").GET().build()
-        val response =
-            try {
-                withContext(Dispatchers.IO) { http.send(request, HttpResponse.BodyHandlers.ofByteArray()) }
-            } catch (
-                _: Exception,
-            ) {
-                return null
-            }
-        if (response.statusCode() !in 200..299) return null
-        val mime = response.headers().firstValue("Content-Type").orElse("").substringBefore(';').trim().lowercase()
-        if (mime !in ALLOWED_IMAGE_TYPES) return null
-        val bytes = response.body().takeIf { it.size in 1..MAX_IMAGE_BYTES } ?: return null
-        return ExternalMarketImage(bytes, mime).also { imageCache[rawUrl] = System.currentTimeMillis() to it }
-    }
-
-    private suspend fun translateHeadlines(items: List<MarketNewsItem>): List<MarketNewsItem> {
-        val english = items.filter { looksEnglish(it.headline) }.take(8)
-        if (english.isEmpty()) return items
-        val translations = mutableMapOf<Long, String>()
-        if (!aiApiKey.isNullOrBlank()) {
-            runCatching {
-                val messages =
-                    kotlinx.serialization.json.buildJsonArray {
-                        add(
-                            kotlinx.serialization.json.buildJsonObject {
-                                put("role", kotlinx.serialization.json.JsonPrimitive("system"))
-                                put(
-                                    "content",
-                                    kotlinx.serialization.json.JsonPrimitive(
-                                        "Translate each financial news headline into natural Turkish. Keep company names, tickers and numbers unchanged. Return only a JSON array of strings in the same order.",
-                                    ),
-                                )
-                            },
-                        )
-                        add(
-                            kotlinx.serialization.json.buildJsonObject {
-                                put("role", kotlinx.serialization.json.JsonPrimitive("user"))
-                                put(
-                                    "content",
-                                    kotlinx.serialization.json.JsonPrimitive(
-                                        Json.encodeToString(
-                                            kotlinx.serialization.builtins.ListSerializer(
-                                                kotlinx.serialization.serializer<String>(),
-                                            ),
-                                            english.map {
-                                                it.headline
-                                            },
-                                        ),
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                val payload =
-                    kotlinx.serialization.json.buildJsonObject {
-                        put("model", kotlinx.serialization.json.JsonPrimitive(aiModel))
-                        put("temperature", kotlinx.serialization.json.JsonPrimitive(0))
-                        put(
-                            "max_tokens",
-                            kotlinx.serialization.json.JsonPrimitive((english.size * 48).coerceAtMost(1200)),
-                        )
-                        put("messages", messages)
-                    }
-                val request =
-                    HttpRequest.newBuilder(URI(aiBaseUrl.trimEnd('/') + "/chat/completions"))
-                        .timeout(Duration.ofSeconds(12)).header("Authorization", "Bearer $aiApiKey")
-                        .header("Content-Type", "application/json")
-                        .POST(
-                            HttpRequest.BodyPublishers.ofString(
-                                Json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), payload),
-                            ),
-                        ).build()
-                val response = withContext(Dispatchers.IO) { http.send(request, HttpResponse.BodyHandlers.ofString()) }
-                if (response.statusCode() in 200..299) {
-                    val content =
-                        Json.parseToJsonElement(response.body()).jsonObject["choices"]?.jsonArray
-                            ?.firstOrNull()?.jsonObject?.get(
-                                "message",
-                            )?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
-                    val clean = content.substringAfter("[", "").let { "[" + it.substringBeforeLast("]", "") + "]" }
-                    val result = Json.parseToJsonElement(clean).jsonArray.map { it.jsonPrimitive.content.trim() }
-                    if (result.size == english.size) {
-                        english.forEachIndexed { index, item ->
-                            result[index].takeIf { it.isNotBlank() && it != item.headline }?.let { translations[item.id] = it.take(300) }
+        if (missing.isNotEmpty()) {
+            val job = translationScope.launch {
+                missing.chunked(8).forEach { batch ->
+                    val key = batch.joinToString("|") { it.url }
+                    if (!inFlight.add("$target:$key")) return@forEach
+                    try {
+                        val result = runCatching { translateBatch(batch.map { it.headline }, target) }
+                            .onFailure { log.warn("Headline translation unavailable; originals shown: {}", it.message) }
+                            .getOrNull()
+                        batch.forEachIndexed { index, item ->
+                            val title = result?.getOrNull(index)?.trim().orEmpty()
+                            val key = "$target|${item.url}"
+                            if (title.isNotBlank() && title.length <= 300 && !title.equals(item.headline, ignoreCase = true)) {
+                                translations[key] = title
+                            } else {
+                                // Back off for a few minutes instead of caching the English text for good.
+                                failedUntil[key] = System.currentTimeMillis() + TRANSLATION_RETRY_MS
+                            }
                         }
+                    } finally {
+                        inFlight.remove("$target:$key")
                     }
                 }
             }
+            kotlinx.coroutines.withTimeoutOrNull(FIRST_TRANSLATION_WAIT_MS) { job.join() }
         }
-        val missing = english.filter { translations[it.id].isNullOrBlank() }
-        val fallback =
-            coroutineScope {
-                missing.map { item -> async { item.id to translateWithMyMemory(item.headline) } }
-                    .awaitAll().mapNotNull { (id, title) -> title?.let { id to it } }.toMap()
-            }
-        translations.putAll(fallback)
-        return items.map {
-                item ->
-            item.copy(translatedHeadline = translations[item.id]?.takeIf { it.isNotBlank() && it != item.headline })
+        return items.map { item ->
+            val translated = translations["$target|${item.url}"]?.takeIf { it.isNotBlank() && it != item.headline }
+            item.copy(translatedHeadline = translated)
         }
     }
 
-    private suspend fun translateWithMyMemory(headline: String): String? {
-        val now = System.currentTimeMillis()
-        headlineTranslationCache[headline]?.let { (savedAt, value) ->
-            val ttl = if (value.isBlank()) 15 * 60_000L else 7 * 24 * 60 * 60_000L
-            if (now - savedAt < ttl) return value.takeIf(String::isNotBlank)
+    private suspend fun translateBatch(headlines: List<String>, target: String): List<String> {
+        if (!aiApiKey.isNullOrBlank()) {
+            runCatching { return translateWithAi(headlines, target) }
+                .onFailure { log.warn("AI headline translation failed; keeping original headlines: {}", it.message) }
         }
-        val chars = headline.toByteArray(Charsets.UTF_8).size
-        val allowed =
-            synchronized(translationBudgetLock) {
-                val today = LocalDate.now(ZoneOffset.UTC)
-                if (today != translationBudgetDay) {
-                    translationBudgetDay = today
-                    translationBudgetChars = 0
-                }
-                if (chars > 500 || translationBudgetChars + chars > 4_500) {
-                    false
-                } else {
-                    translationBudgetChars += chars
-                    true
-                }
-            }
-        if (!allowed) return null
-        val request =
-            HttpRequest.newBuilder(
-                URI("https://api.mymemory.translated.net/get?q=${encode(headline)}&langpair=${encode("en|tr")}&mt=1"),
-            )
-                .timeout(Duration.ofSeconds(6)).header("Accept", "application/json").GET().build()
-        val translated =
-            runCatching {
-                val response = withContext(Dispatchers.IO) { http.send(request, HttpResponse.BodyHandlers.ofString()) }
-                if (response.statusCode() !in 200..299) return@runCatching null
-                Json.parseToJsonElement(response.body()).jsonObject["responseData"]?.jsonObject?.get("translatedText")
-                    ?.jsonPrimitive?.contentOrNull?.replace("&amp;", "&")?.replace("&quot;", "\"")
-                    ?.replace("&#39;", "'")?.replace("&lt;", "<")?.replace("&gt;", ">")?.trim()
-                    ?.takeIf { it.isNotBlank() && it != headline }
-            }.getOrNull()
-        headlineTranslationCache[headline] = now to (translated ?: "")
-        return translated
+        // No third-party fallback: without an AI key (or when it fails) headlines stay in their original language.
+        return headlines.map { "" }
     }
 
-    private fun looksEnglish(text: String): Boolean {
-        if (text.any { it in "çğıöşüÇĞİÖŞÜ" }) return false
-        val words = Regex("[A-Za-z]{3,}").findAll(text).map { it.value.lowercase() }.toList()
-        if (words.size < 4) return false
-        val englishSignals =
-            setOf("the", "and", "for", "with", "from", "after", "before", "shares", "stock", "market", "company", "reports", "announces", "plans", "quarter", "investors", "earnings", "revenue", "profit", "loss", "deal", "cuts", "raises", "how", "its", "their", "says", "amid", "over", "wall", "street", "funding", "fears", "adjusting", "portfolio", "retail", "more", "than", "years", "ago", "former", "hedge", "manager")
-        return words.count { it in englishSignals } >= 1 || words.size >= 7
+    private suspend fun translateWithAi(headlines: List<String>, target: String): List<String> {
+        val language = if (target == "tr") "natural Turkish" else "natural English"
+        val prompt = headlines.mapIndexed { index, text -> "${index + 1}. $text" }.joinToString("\n")
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("model", aiModel); put("temperature", 0); put("max_tokens", headlines.size * 60)
+            put("messages", kotlinx.serialization.json.buildJsonArray {
+                add(kotlinx.serialization.json.buildJsonObject { put("role", "system"); put("content", "Translate each numbered financial news headline into $language. Preserve names, tickers and numbers. Return exactly the same numbered lines, with no extra text.") })
+                add(kotlinx.serialization.json.buildJsonObject { put("role", "user"); put("content", prompt) })
+            })
+        }
+        val request = HttpRequest.newBuilder(URI("$aiBaseUrl/chat/completions")).timeout(Duration.ofSeconds(12))
+            .header("Authorization", "Bearer $aiApiKey").header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(Json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body))).build()
+        val response = withContext(Dispatchers.IO) { http.send(request, HttpResponse.BodyHandlers.ofString()) }
+        check(response.statusCode() in 200..299) { "Headline translation HTTP ${response.statusCode()}" }
+        val content = json.parseToJsonElement(response.body()).jsonObject["choices"]!!.jsonArray.first().jsonObject["message"]!!.jsonObject["content"]!!.jsonPrimitive.content
+        val lines = content.lines().map { it.trim().replace(Regex("^\\s*\\d+[.)]\\s*"), "").removePrefix("- ") }.filter(String::isNotBlank)
+        check(lines.size == headlines.size) { "Translation line count mismatch" }
+        return lines
     }
 
-    private suspend fun get(path: String): JsonElement {
-        if (apiKey.isNullOrBlank()) {
-            throw IllegalStateException(
-                "Finnhub kaynağı yapılandırılmamış. FINNHUB_API_KEY ekleyin.",
-            )
-        }
-        val request =
-            HttpRequest.newBuilder(URI("https://finnhub.io/api/v1$path&token=${encode(apiKey)}"))
-                .timeout(Duration.ofSeconds(8)).header("Accept", "application/json").GET().build()
-        val response =
-            try {
-                withContext(Dispatchers.IO) { http.send(request, HttpResponse.BodyHandlers.ofString()) }
-            } catch (
-                failure: Exception,
-            ) {
-                throw IllegalStateException("Finnhub'a ulaşılamadı: ${failure.message}")
-            }
-        if (response.statusCode() == 429) {
-            throw IllegalStateException(
-                "Finnhub istek kotası doldu; sağlayıcının limit yenilemesini bekleyin",
-            )
-        }
-        if (response.statusCode() !in 200..299) {
-            throw IllegalStateException(
-                "Finnhub isteği başarısız (HTTP ${response.statusCode()})",
-            )
-        }
-        return json.parseToJsonElement(response.body())
+    private fun needsTranslation(text: String, target: String): Boolean {
+        if (text.none(Char::isLetter)) return false
+        val turkish = looksTurkish(text)
+        return if (target == "tr") !turkish else turkish
     }
 
-    private fun normalizeSymbol(value: String) =
-        value.trim().uppercase().also {
-            require(it.matches(Regex("[A-Z.]{1,10}"))) { "Geçersiz sembol" }
-        }
+    private fun looksTurkish(text: String): Boolean {
+        if (text.any { it in "çğıöşüÇĞİÖŞÜ" }) return true
+        val words = text.lowercase().split(Regex("[^a-zçğıöşü]+"))
+        return words.count { it in TURKISH_HINTS } >= 2
+    }
 
-    private fun kotlinx.serialization.json.JsonObject.number(name: String): String? =
-        this[name]?.jsonPrimitive?.contentOrNull?.takeIf {
-            val value = it.toDoubleOrNull()
-            value != null && value.isFinite() && (value > 0 || name in setOf("d", "dp"))
-        }
-
-    private fun encode(value: String) = java.net.URLEncoder.encode(value, Charsets.UTF_8)
+    private fun normalizeSymbol(value: String) = value.trim().uppercase().also { require(it.matches(Regex("[A-Z.]{1,10}"))) { "Invalid symbol" } }
 
     companion object {
-        private val NEWS_CATEGORIES = setOf("general", "forex", "crypto", "merger")
-        private const val QUOTE_CACHE_MS = 20_000L
+        private val NEWS_CATEGORIES = setOf("general", "equities", "markets", "crypto", "forex", "merger")
         private const val NEWS_CACHE_MS = 180_000L
-        private const val IMAGE_CACHE_MS = 900_000L
-        private const val MAX_IMAGE_BYTES = 2_000_000
-        private val ALLOWED_IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/webp", "image/gif")
+        private const val FIRST_TRANSLATION_WAIT_MS = 9_000L
+        private const val TRANSLATION_RETRY_MS = 5 * 60_000L
+        private const val MAX_NEWS_ITEMS = 30
+        private val TURKISH_HINTS = setOf("ve", "bir", "için", "ile", "faiz", "karar", "piyasa", "piyasaları", "enflasyon", "kurul", "açıkladı", "bankası", "merkez", "oranı", "yıl", "ay", "dolar", "borsa")
     }
 }

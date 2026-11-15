@@ -8,12 +8,12 @@ import kotlin.test.assertTrue
 
 class AppConfigTest {
     @Test
-    fun `local development defaults signup off and creates a non-static jwt secret`() {
+    fun `local development defaults signup on and creates a non-static jwt secret`() {
         val first = AppConfig.load(emptyMap())
         val second = AppConfig.load(emptyMap())
 
         assertTrue(first.isDev)
-        assertFalse(first.publicSignupEnabled)
+        assertTrue(first.publicSignupEnabled)
         assertTrue(first.jwtSecret.length >= 32)
         assertTrue(first.seedDemoFunds)
         assertTrue(first.seedMarketMaker)
@@ -35,11 +35,24 @@ class AppConfigTest {
     }
 
     @Test
-    fun `production requires explicit strong secrets and leaves signup disabled by default`() {
+    fun `synthetic liquidity may run in production only with an explicit flag and a strong password`() {
+        val production = secureProductionEnvironment()
+        val withMarketMaker = production + mapOf("SEED_MARKET_MAKER" to "true", "ARGENT_SYNTHETIC_LIQUIDITY" to "true")
+        assertFailsWith<IllegalArgumentException> { AppConfig.load(withMarketMaker) }
+        val config = AppConfig.load(withMarketMaker + ("MARKET_MAKER_PASSWORD" to "a-long-unique-market-maker-password"))
+        assertTrue(config.seedMarketMaker)
+        assertFalse(config.seedDemoFunds)
+        assertFailsWith<IllegalArgumentException> {
+            AppConfig.load(production + mapOf("SEED_DEMO_FUNDS" to "true", "ARGENT_SYNTHETIC_LIQUIDITY" to "true"))
+        }
+    }
+
+    @Test
+    fun `production requires explicit strong secrets and enables public signup by default`() {
         val config = AppConfig.load(secureProductionEnvironment())
 
         assertFalse(config.isDev)
-        assertFalse(config.publicSignupEnabled)
+        assertTrue(config.publicSignupEnabled)
         assertFalse(config.seedDemoFunds)
         assertFalse(config.seedMarketMaker)
         assertEquals("prod", config.env)

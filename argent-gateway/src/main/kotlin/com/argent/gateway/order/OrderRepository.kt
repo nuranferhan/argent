@@ -10,6 +10,8 @@ import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.or
 import org.jetbrains.exposed.sql.selectAll
@@ -35,6 +37,23 @@ class OrderRepository(private val db: Database) {
         val createdAt = long("created_at")
         val updatedAt = long("updated_at")
         val sequence = long("sequence").default(0)
+        val stopPrice = varchar("stop_price", 64).nullable()
+        val triggered = bool("triggered").default(false)
+        val trailPercent = varchar("trail_percent", 32).nullable()
+        val trailingExtreme = varchar("trailing_extreme", 64).nullable()
+        val orderGroupId = varchar("order_group_id", 64).nullable()
+        override val primaryKey = PrimaryKey(id)
+    }
+
+    object OrderGroups : Table("order_groups") {
+        val id = varchar("id", 64)
+        val userId = varchar("user_id", 64)
+        val symbol = varchar("symbol", 32)
+        val groupType = varchar("group_type", 16)
+        val state = varchar("state", 16)
+        val winnerOrderId = varchar("winner_order_id", 64).nullable()
+        val createdAt = long("created_at")
+        val updatedAt = long("updated_at")
         override val primaryKey = PrimaryKey(id)
     }
 
@@ -75,7 +94,7 @@ class OrderRepository(private val db: Database) {
                     """.trimIndent(),
                 )
             }
-            SchemaUtils.createMissingTablesAndColumns(Orders, Trades)
+            SchemaUtils.createMissingTablesAndColumns(Orders, Trades, OrderGroups)
             exec(
                 """
                 CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_user_client
@@ -95,6 +114,13 @@ class OrderRepository(private val db: Database) {
                     it[status] = order.status.name
                     it[updatedAt] = Instant.now().toEpochMilli()
                     it[sequence] = order.sequence
+                    it[type] = order.type.name
+                    it[price] = order.price
+                    it[stopPrice] = order.stopPrice
+                    it[triggered] = order.triggered
+                    it[trailPercent] = order.trailPercent
+                    it[trailingExtreme] = order.trailingExtreme
+                    it[orderGroupId] = order.orderGroupId
                 }
             } else {
                 Orders.insert {
@@ -112,6 +138,11 @@ class OrderRepository(private val db: Database) {
                     it[createdAt] = order.createdAt
                     it[updatedAt] = order.updatedAt
                     it[sequence] = order.sequence
+                    it[stopPrice] = order.stopPrice
+                    it[triggered] = order.triggered
+                    it[trailPercent] = order.trailPercent
+                    it[trailingExtreme] = order.trailingExtreme
+                    it[orderGroupId] = order.orderGroupId
                 }
             }
         }
@@ -124,14 +155,19 @@ class OrderRepository(private val db: Database) {
                 TransactionManager.current().connection.prepareStatement(
                     """
                     INSERT INTO orders (id, client_order_id, user_id, symbol, side, type, price, quantity,
-                    filled_quantity, remaining_quantity, status, created_at, updated_at, sequence)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    filled_quantity, remaining_quantity, status, created_at, updated_at, sequence, stop_price, triggered, trail_percent, trailing_extreme, order_group_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT (id) DO UPDATE SET
                         filled_quantity = EXCLUDED.filled_quantity,
                         remaining_quantity = EXCLUDED.remaining_quantity,
                         status = EXCLUDED.status,
                         updated_at = EXCLUDED.updated_at,
-                        sequence = EXCLUDED.sequence
+                        sequence = EXCLUDED.sequence,
+                        stop_price = EXCLUDED.stop_price,
+                        triggered = EXCLUDED.triggered,
+                        trail_percent = EXCLUDED.trail_percent,
+                        trailing_extreme = EXCLUDED.trailing_extreme
+                        , order_group_id = EXCLUDED.order_group_id
                     """.trimIndent(),
                     false,
                 )
@@ -140,6 +176,7 @@ class OrderRepository(private val db: Database) {
                 orders.forEach { order ->
                     val clientOrderId = order.clientOrderId
                     val price = order.price
+                    val stopPrice = order.stopPrice
                     statement.set(1, order.id)
                     if (clientOrderId == null) {
                         statement.setNull(2, Orders.clientOrderId.columnType)
@@ -162,6 +199,14 @@ class OrderRepository(private val db: Database) {
                     statement.set(12, order.createdAt)
                     statement.set(13, Instant.now().toEpochMilli())
                     statement.set(14, order.sequence)
+                    if (stopPrice == null) statement.setNull(15, Orders.stopPrice.columnType) else statement.set(15, stopPrice)
+                    statement.set(16, order.triggered)
+                    order.trailPercent?.let { statement.set(17, it) }
+                        ?: statement.setNull(17, Orders.trailPercent.columnType)
+                    order.trailingExtreme?.let { statement.set(18, it) }
+                        ?: statement.setNull(18, Orders.trailingExtreme.columnType)
+                    order.orderGroupId?.let { statement.set(19, it) }
+                        ?: statement.setNull(19, Orders.orderGroupId.columnType)
                     statement.addBatch()
                     pending++
                     if (pending == 1_000) {
@@ -199,6 +244,110 @@ class OrderRepository(private val db: Database) {
         transaction(db) {
             Orders.selectAll().where { Orders.id eq orderId }.map { rowToOrder(it) }.firstOrNull()
         }
+
+    /** Persist the group and every leg in one DB transaction after the shared hold exists. */
+    fun createOrderGroup(id: String, userId: String, symbol: String, type: String, legs: List<Order>) = transaction(db) {
+        require(legs.size in 2..4 && legs.all { it.orderGroupId == id && it.userId == userId && it.symbol == symbol })
+        val now = System.currentTimeMillis()
+        OrderGroups.insert {
+            it[OrderGroups.id] = id
+            it[OrderGroups.userId] = userId
+            it[OrderGroups.symbol] = symbol
+            it[groupType] = type
+            it[state] = "OPEN"
+            it[winnerOrderId] = null
+            it[createdAt] = now
+            it[updatedAt] = now
+        }
+        legs.forEach { order ->
+            Orders.insert {
+                it[Orders.id] = order.id
+                it[Orders.clientOrderId] = order.clientOrderId
+                it[Orders.userId] = order.userId
+                it[Orders.symbol] = order.symbol
+                it[Orders.side] = order.side.name
+                it[Orders.type] = order.type.name
+                it[Orders.price] = order.price
+                it[Orders.quantity] = order.quantity
+                it[Orders.filledQuantity] = order.filledQuantity
+                it[Orders.remainingQuantity] = order.remainingQuantity
+                it[Orders.status] = order.status.name
+                it[Orders.createdAt] = order.createdAt
+                it[Orders.updatedAt] = now
+                it[Orders.sequence] = order.sequence
+                it[Orders.stopPrice] = order.stopPrice
+                it[Orders.triggered] = order.triggered
+                it[Orders.trailPercent] = order.trailPercent
+                it[Orders.trailingExtreme] = order.trailingExtreme
+                it[Orders.orderGroupId] = id
+            }
+        }
+    }
+
+    /** The winner and sibling terminal states commit together; recovery reconciles the engine view. */
+    fun claimOrderGroupWinner(groupId: String, orderId: String): Boolean = transaction(db) {
+        val member = Orders.selectAll().where { (Orders.id eq orderId) and (Orders.orderGroupId eq groupId) }.count() == 1L
+        if (!member) return@transaction false
+        val claimed = OrderGroups.update({ (OrderGroups.id eq groupId) and (OrderGroups.state eq "OPEN") }) {
+            it[state] = "WON"
+            it[winnerOrderId] = orderId
+            it[updatedAt] = System.currentTimeMillis()
+        } == 1
+        if (claimed) {
+            Orders.update({
+                (Orders.orderGroupId eq groupId) and
+                    (Orders.id neq orderId) and
+                    (Orders.status inList listOf("PENDING", "ACCEPTED", "PARTIALLY_FILLED"))
+            }) {
+                it[status] = OrderStatus.CANCELLED.name
+                it[updatedAt] = System.currentTimeMillis()
+            }
+        }
+        claimed || OrderGroups.selectAll().where { OrderGroups.id eq groupId }
+            .firstOrNull()?.get(OrderGroups.winnerOrderId) == orderId
+    }
+
+    fun orderGroupWinner(groupId: String): String? = transaction(db) {
+        OrderGroups.selectAll().where { OrderGroups.id eq groupId }.firstOrNull()?.get(OrderGroups.winnerOrderId)
+    }
+
+    fun cancelOrderGroup(groupId: String) = transaction(db) {
+        val cancelled = OrderGroups.update({ (OrderGroups.id eq groupId) and (OrderGroups.state eq "OPEN") }) {
+            it[state] = "CANCELLED"
+            it[updatedAt] = System.currentTimeMillis()
+        } == 1
+        if (cancelled) {
+            Orders.update({
+                (Orders.orderGroupId eq groupId) and
+                    (Orders.status inList listOf("PENDING", "ACCEPTED", "PARTIALLY_FILLED"))
+            }) {
+                it[status] = OrderStatus.CANCELLED.name
+                it[updatedAt] = System.currentTimeMillis()
+            }
+        }
+        cancelled
+    }
+
+    /** Repair a crash between a durable winner claim and sibling cancellation. */
+    fun reconcileConditionalGroups() = transaction(db) {
+        val groups = OrderGroups.selectAll().toList()
+        groups.forEach { group ->
+            val id = group[OrderGroups.id]
+            val winner = group[OrderGroups.winnerOrderId]
+            val isCancelled = group[OrderGroups.state] == "CANCELLED"
+            if (winner != null || isCancelled) {
+                Orders.update({
+                    (Orders.orderGroupId eq id) and
+                        (Orders.id neq (winner ?: "")) and
+                        (Orders.status inList listOf("PENDING", "ACCEPTED", "PARTIALLY_FILLED"))
+                }) { it[status] = OrderStatus.CANCELLED.name; it[updatedAt] = System.currentTimeMillis() }
+            }
+        }
+    }
+
+    fun ordersInGroup(groupId: String): List<Order> = transaction(db) {
+        Orders.selectAll().where { Orders.orderGroupId eq groupId }.map(::rowToOrder)
+    }
 
     fun findTrade(tradeId: String): Trade? =
         transaction(db) {
@@ -248,6 +397,19 @@ class OrderRepository(private val db: Database) {
                     Orders.id to SortOrder.ASC,
                 )
                 .map { rowToOrder(it) }
+        }
+
+    fun findUntriggeredConditional(symbol: String): List<Order> =
+        transaction(db) {
+            Orders.selectAll()
+                .where {
+                    (Orders.symbol eq symbol) and
+                        (Orders.triggered eq false) and
+                        (Orders.type inList listOf(OrderType.STOP.name, OrderType.STOP_LIMIT.name, OrderType.TRAILING_STOP.name)) and
+                        (Orders.status inList listOf(OrderStatus.ACCEPTED.name, OrderStatus.PARTIALLY_FILLED.name))
+                }
+                .orderBy(Orders.createdAt to SortOrder.ASC, Orders.id to SortOrder.ASC)
+                .map(::rowToOrder)
         }
 
     fun findPending(): List<Order> =
@@ -320,6 +482,11 @@ class OrderRepository(private val db: Database) {
             createdAt = row[Orders.createdAt],
             updatedAt = row[Orders.updatedAt],
             sequence = row[Orders.sequence],
+            stopPrice = row[Orders.stopPrice],
+            triggered = row[Orders.triggered],
+            trailPercent = row[Orders.trailPercent],
+            trailingExtreme = row[Orders.trailingExtreme],
+            orderGroupId = row[Orders.orderGroupId],
         )
 
     private fun rowToTrade(row: org.jetbrains.exposed.sql.ResultRow) =

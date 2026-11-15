@@ -19,8 +19,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -215,6 +220,9 @@ internal fun OrdersTab(
 internal fun TradesTab(
     trades: List<TradeDto>,
     orders: List<OrderDto> = emptyList(),
+    api: ArgentApi,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onFlash: (String) -> Unit,
 ) {
     val orderHistory = orders.sortedByDescending { it.updatedAt.takeIf { updated -> updated > 0 } ?: it.createdAt }
     if (trades.isEmpty() && orderHistory.isEmpty()) {
@@ -276,14 +284,58 @@ internal fun TradesTab(
             }
         }
         items(trades) { t ->
-            Text(
-                "${t.symbol}  ${compact(t.quantity)} @ ${compact(t.price)}  ${t.id.take(8)}",
-                color = ArgentSilver,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(vertical = 2.dp),
-            )
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text(
+                    "${t.symbol}  ${compact(t.quantity)} @ ${compact(t.price)}  ${t.id.take(8)}",
+                    color = ArgentSilver,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                )
+                TerminalTradeJournalEditor(t.id, api, scope, onFlash)
+            }
         }
+    }
+}
+
+@Composable
+private fun TerminalTradeJournalEditor(
+    tradeId: String,
+    api: ArgentApi,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onFlash: (String) -> Unit,
+) {
+    val en = LocalUiLanguage.current == "en"
+    var note by remember(tradeId) { mutableStateOf("") }
+    var tags by remember(tradeId) { mutableStateOf("") }
+    var loaded by remember(tradeId) { mutableStateOf(false) }
+    LaunchedEffect(tradeId) {
+        runCatching { api.tradeJournal(tradeId) }
+            .onSuccess { note = it.note; tags = it.tags.joinToString(", ") }
+        loaded = true
+    }
+    OutlinedTextField(
+        value = note,
+        onValueChange = { note = it.take(2000) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(if (en) "Trade note" else "İşlem notu") },
+        minLines = 1,
+        maxLines = 3,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = tags,
+            onValueChange = { tags = it.take(256) },
+            modifier = Modifier.weight(1f),
+            label = { Text(if (en) "Tags" else "Etiketler") },
+            singleLine = true,
+        )
+        Button(enabled = loaded, onClick = {
+            scope.launch {
+                runCatching { api.saveTradeJournal(tradeId, note, tags.split(",").map(String::trim).filter(String::isNotBlank).distinct().take(12)) }
+                    .onSuccess { onFlash(if (en) "Trade note saved." else "İşlem notu kaydedildi.") }
+                    .onFailure { onFlash(it.message ?: if (en) "Could not save note." else "Not kaydedilemedi.") }
+            }
+        }) { Text(if (en) "Save" else "Kaydet") }
     }
 }
 

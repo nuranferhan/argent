@@ -26,6 +26,9 @@ data class PriceAlert(
 )
 
 class PriceAlertStore(private val db: Database) {
+    @Volatile private var triggerListener: ((PriceAlert) -> Unit)? = null
+
+    fun onTriggered(listener: (PriceAlert) -> Unit) { triggerListener = listener }
     private object Alerts : Table("price_alerts") {
         val id = varchar("id", 36)
         val userId = varchar("user_id", 64)
@@ -94,29 +97,31 @@ class PriceAlertStore(private val db: Database) {
         symbol: String,
         price: String,
         now: Long = System.currentTimeMillis(),
-    ): Int =
-        transaction(db) {
+    ): Int {
+        val triggered = transaction(db) {
             val current = price.toBigDecimal()
-            var count = 0
+            val completed = mutableListOf<PriceAlert>()
             Alerts.selectAll().where { (Alerts.symbol eq symbol) and (Alerts.state eq "ACTIVE") }.forEach { row ->
                 val threshold = row[Alerts.threshold].toBigDecimal()
-                val reached =
-                    when (row[Alerts.direction]) {
-                        "ABOVE" -> current >= threshold
-                        "BELOW" -> current <= threshold
-                        else -> false
-                    }
+                val reached = when (row[Alerts.direction]) {
+                    "ABOVE" -> current >= threshold
+                    "BELOW" -> current <= threshold
+                    else -> false
+                }
                 if (reached) {
-                    count +=
-                        Alerts.update({ (Alerts.id eq row[Alerts.id]) and (Alerts.state eq "ACTIVE") }) {
-                            it[state] = "TRIGGERED"
-                            it[triggeredAt] = now
-                            it[triggeredPrice] = price
-                        }
+                    val changed = Alerts.update({ (Alerts.id eq row[Alerts.id]) and (Alerts.state eq "ACTIVE") }) {
+                        it[state] = "TRIGGERED"
+                        it[triggeredAt] = now
+                        it[triggeredPrice] = price
+                    }
+                    if (changed > 0) completed += toAlert(row).copy(state = "TRIGGERED", triggeredAt = now, triggeredPrice = price)
                 }
             }
-            count
+            completed
         }
+        triggered.forEach { alert -> runCatching { triggerListener?.invoke(alert) } }
+        return triggered.size
+    }
 
     private fun toAlert(row: ResultRow) =
         PriceAlert(

@@ -73,6 +73,70 @@ class RiskServiceTest : FunSpec({
         result.requiredAmount shouldBe BigDecimal("65000").multiply(BigDecimal("0.01")).multiply(BigDecimal("1.05"))
     }
 
+    test("buy stop reserves the protected stop notional plus market buffer") {
+        val (risk, ledger) = risk()
+        ledger.deposit("u", "TRY", BigDecimal("10000"), "stop-cash")
+        val result = risk.checkOrder(
+            Order(
+                userId = "u",
+                symbol = "THYAO",
+                side = OrderSide.BUY,
+                type = OrderType.STOP,
+                quantity = "10",
+                stopPrice = "100",
+            ),
+            BigDecimal("99"),
+        )
+        result.allowed shouldBe true
+        result.requiredAsset shouldBe "TRY"
+        result.requiredAmount shouldBe BigDecimal("1050.00")
+    }
+
+    test("conditional orders require positive tick-aligned stop prices") {
+        val (risk, ledger) = risk()
+        ledger.deposit("u", "TRY", BigDecimal("10000"), "stop-limit-cash")
+        val missing = risk.checkOrder(
+            Order(userId = "u", symbol = "THYAO", side = OrderSide.BUY, type = OrderType.STOP_LIMIT, price = "100", quantity = "10"),
+            BigDecimal("100"),
+        )
+        val badTick = risk.checkOrder(
+            Order(userId = "u", symbol = "THYAO", side = OrderSide.BUY, type = OrderType.STOP_LIMIT, price = "100", quantity = "10", stopPrice = "100.005"),
+            BigDecimal("100"),
+        )
+        missing.allowed shouldBe false
+        badTick.allowed shouldBe false
+    }
+
+    test("trailing stop reserves the owned asset and rejects invalid side or distance") {
+        val (risk, ledger) = risk()
+        ledger.deposit("seller", "THYAO", BigDecimal("10"), "shares")
+        val valid = risk.checkOrder(
+            Order(
+                userId = "seller",
+                symbol = "THYAO",
+                side = OrderSide.SELL,
+                type = OrderType.TRAILING_STOP,
+                quantity = "5",
+                stopPrice = "98",
+                trailPercent = "2",
+            ),
+            BigDecimal("100"),
+        )
+        val invalidBuy = risk.checkOrder(
+            Order(userId = "seller", symbol = "THYAO", side = OrderSide.BUY, type = OrderType.TRAILING_STOP, quantity = "1", stopPrice = "98", trailPercent = "2"),
+            BigDecimal("100"),
+        )
+        val invalidDistance = risk.checkOrder(
+            Order(userId = "seller", symbol = "THYAO", side = OrderSide.SELL, type = OrderType.TRAILING_STOP, quantity = "1", stopPrice = "98", trailPercent = "21"),
+            BigDecimal("100"),
+        )
+        valid.allowed shouldBe true
+        valid.requiredAsset shouldBe "THYAO"
+        valid.requiredAmount shouldBe BigDecimal("5")
+        invalidBuy.allowed shouldBe false
+        invalidDistance.allowed shouldBe false
+    }
+
     test("concentration risk score is 100 for a single name") {
         val (risk, ledger) = risk()
         ledger.deposit("u", "TRY", BigDecimal("100000"), "d")

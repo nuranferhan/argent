@@ -19,8 +19,15 @@ internal class AuthSchemaInitializer(private val db: Database) {
                 Tenants,
                 Memberships,
                 TenantAccounts,
+                PersonalPortfolios,
                 Invitations,
                 GoogleIdentities,
+                AccountActionTokens,
+                DeviceNotificationTokens,
+                UserNotificationPreferences,
+                UserDevices,
+                AssistantQuotas,
+                AssistantDailyUsage,
             )
             if (Tenants.selectAll().where { Tenants.id eq PUBLIC_TENANT_ID }.empty()) {
                 Tenants.insert {
@@ -33,6 +40,10 @@ internal class AuthSchemaInitializer(private val db: Database) {
             // Additive migration: old refresh tokens have no tenant binding until next rotation.
             if (db.vendor.contains("postgres", ignoreCase = true)) {
                 exec("ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS tenant_id VARCHAR(64)")
+                exec("ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS family_id VARCHAR(64)")
+                exec("ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS device_id VARCHAR(128)")
+                exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE")
+                exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at BIGINT")
             }
             // Existing users are isolated into individual workspaces; no cross-user data is exposed by backfill.
             Users.selectAll().forEach { row ->

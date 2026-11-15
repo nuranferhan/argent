@@ -49,6 +49,8 @@ data class PortfolioSnapshot(
     val riskScore: Int,
     val valuations: List<PortfolioValuation> = emptyList(),
     val usdValuation: PortfolioUsdValuation? = null,
+    /** USD per one unit of each quote asset (TRY, USDT, USD…), so clients can put mixed-currency charts on one scale. */
+    val usdPerQuote: Map<String, String> = emptyMap(),
 )
 
 @Serializable

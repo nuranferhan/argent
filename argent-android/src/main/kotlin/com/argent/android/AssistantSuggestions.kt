@@ -30,7 +30,7 @@ internal fun AssistantSuggestions(
     ) {
         Text(
             UiStrings.text(UiTextKey.ASSISTANT_GREETING, language),
-            color = Color(0xFFE0E4E8),
+            color = AppText,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -52,7 +52,7 @@ internal fun AssistantSuggestions(
             ) {
                 Text(
                     suggestion,
-                    color = Color(0xFFE0E4E8),
+                    color = AppText,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 )

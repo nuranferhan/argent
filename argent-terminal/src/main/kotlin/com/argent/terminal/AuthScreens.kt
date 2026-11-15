@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun SettingsDialog(
     me: MeResponse,
+    api: ArgentApi,
     dark: Boolean,
     scale: Float,
     refresh: Int,
@@ -67,12 +68,18 @@ internal fun SettingsDialog(
     onLanguagePreview: (String) -> Unit,
     onCancel: () -> Unit,
     onSave: (Boolean, Float, Int, Int, String) -> Unit,
+    onPortfolioChanged: () -> Unit,
 ) {
     var d by remember { mutableStateOf(dark) }
     var s by remember { mutableStateOf(scale) }
     var r by remember { mutableStateOf(refresh) }
     var mr by remember { mutableStateOf(marketRefresh) }
     var lang by remember { mutableStateOf(language) }
+    var portfolios by remember { mutableStateOf<List<PersonalPortfolioDto>>(emptyList()) }
+    var portfolioName by remember { mutableStateOf("") }
+    var portfolioMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(api) { runCatching { portfolios = api.personalPortfolios() } }
 
     fun cancel() {
         onCancel()
@@ -91,6 +98,23 @@ internal fun SettingsDialog(
                 color = ArgentMuted,
                 fontSize = 11.sp,
             )
+            Text(if (lang == "en") "Portfolios" else "Portföyler", color = ArgentGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            portfolios.forEach { portfolio ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(portfolio.name, color = ArgentMuted, modifier = Modifier.weight(1f))
+                    if (portfolio.active) Text(if (lang == "en") "Active" else "Etkin", color = ArgentGold)
+                    else TextButton(onClick = { scope.launch {
+                        runCatching { api.activatePersonalPortfolio(portfolio.tenantId); onPortfolioChanged(); portfolios = api.personalPortfolios() }
+                            .onFailure { portfolioMessage = it.message }
+                    } }) { Text(if (lang == "en") "Select" else "Seç") }
+                }
+            }
+            OutlinedTextField(portfolioName, { portfolioName = it }, label = { Text(if (lang == "en") "New portfolio name" else "Yeni portföy adı") }, singleLine = true)
+            TextButton(enabled = portfolioName.isNotBlank(), onClick = { scope.launch {
+                runCatching { api.createPersonalPortfolio(portfolioName.trim()); portfolioName = ""; onPortfolioChanged(); portfolios = api.personalPortfolios() }
+                    .onFailure { portfolioMessage = it.message }
+            } }) { Text(if (lang == "en") "Create portfolio" else "Portföy oluştur") }
+            portfolioMessage?.let { Text(it, color = ArgentRed, fontSize = 10.sp) }
             Text(
                 UiStrings.text(UiTextKey.LANGUAGE, lang).uppercase(),
                 color = ArgentGold,
@@ -156,7 +180,7 @@ internal fun SettingsDialog(
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
             )
-            Text(UiStrings.text(UiTextKey.FINNHUB_AUTO_REFRESH, lang), color = ArgentMuted, fontSize = 10.sp)
+            Text(UiStrings.text(UiTextKey.MARKET_AUTO_REFRESH, lang), color = ArgentMuted, fontSize = 10.sp)
             Row {
                 listOf(60 to UiTextKey.MINUTE_1, 300 to UiTextKey.MINUTES_5, 900 to UiTextKey.MINUTES_15).forEach {
                         (seconds, key) ->

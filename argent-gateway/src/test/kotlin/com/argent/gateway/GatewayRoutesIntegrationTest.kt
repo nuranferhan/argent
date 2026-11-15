@@ -6,8 +6,12 @@ import com.argent.common.domain.Instruments
 import com.argent.core.ArgentMatchingCore
 import com.argent.gateway.assistant.AssistantOrderDraftService
 import com.argent.gateway.assistant.AssistantPortfolioHistoryStore
+import com.argent.gateway.assistant.AssistantQuotaStore
 import com.argent.gateway.assistant.ReadOnlyAssistantService
 import com.argent.gateway.auth.AuthService
+import com.argent.gateway.auth.AccountMailSender
+import com.argent.gateway.auth.AccountActionLink
+import com.argent.gateway.auth.AccountActionPurpose
 import com.argent.gateway.auth.GoogleIdentityService
 import com.argent.gateway.config.AppConfig
 import com.argent.gateway.event.PostgresEventStore
@@ -121,7 +125,8 @@ class GatewayRoutesIntegrationTest : FunSpec({
                 seedMarketMaker = false,
                 seedDemoFunds = false,
                 marketFeedMode = MarketFeedMode.SIMULATED,
-                istfinApiKey = null,
+                bistSimulationEnabled = true,
+                usSimulationEnabled = true,
                 marketMakerPassword = "unused-test-password",
                 binanceSpotTestnetApiKey = null,
                 binanceSpotTestnetSecret = null,
@@ -146,10 +151,12 @@ class GatewayRoutesIntegrationTest : FunSpec({
                 auth = auth,
                 externalMarketData = externalMarketData,
                 priceAlertStore = priceAlerts,
+                notificationOutbox = com.argent.gateway.notification.OrderNotificationOutbox(database, eventStore),
                 trading = trading,
                 portfolioSnapshot = { accountId, prices -> risk.portfolio(accountId, prices) },
                 market = market,
                 assistant = ReadOnlyAssistantService(null, "https://unused.invalid", "unused"),
+                assistantQuota = AssistantQuotaStore(database, 50_000, limiter).also { it.initSchema() },
                 assistantPortfolioHistory = portfolioHistory,
                 assistantOrderDrafts = AssistantOrderDraftService(),
                 orders = orders,
@@ -215,6 +222,11 @@ class GatewayRoutesIntegrationTest : FunSpec({
                             config,
                             auth,
                             GoogleIdentityService(emptySet()),
+                            emailSender = object : AccountMailSender {
+                                override val configured = false
+                                override fun sendActionLink(link: AccountActionLink, purpose: AccountActionPurpose) = Unit
+                                override fun sendSecurityNotice(email: String, message: String) = Unit
+                            },
                             seedPublicPaperBalance = {},
                             seedBalanceForTrader = {},
                         )

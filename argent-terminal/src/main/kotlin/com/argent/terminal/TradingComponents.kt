@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +61,10 @@ internal fun ChartPanel(
     analysis: TechnicalAnalysisDto?,
 ) {
     val language = LocalUiLanguage.current
+    var showEma by remember(symbol) { mutableStateOf(false) }
+    var showBollinger by remember(symbol) { mutableStateOf(false) }
+    var showVwap by remember(symbol) { mutableStateOf(false) }
+    var showMacd by remember(symbol) { mutableStateOf(false) }
     val change = if (points.size >= 2) points.last() - points.first() else 0f
     val changePct = if (points.size >= 2 && points.first() != 0f) change / points.first() * 100f else 0f
     Column(
@@ -97,8 +102,31 @@ internal fun ChartPanel(
             pointSnapshot.ifEmpty {
                 listOfNotNull(ticker?.price?.toFloatOrNull()?.takeIf(Float::isFinite))
             }
-        val chartScale = remember(safePoints) { ChartGeometry.scale(safePoints) }
+        val ema12 = remember(safePoints) { ChartIndicators.ema(safePoints, 12) }
+        val ema26 = remember(safePoints) { ChartIndicators.ema(safePoints, 26) }
+        val (bollingerUpper, bollingerLower) = remember(safePoints) { ChartIndicators.bollinger(safePoints) }
+        val vwapValue = analysis?.vwap?.toFloatOrNull()?.takeIf(Float::isFinite)
+        val overlays = buildList {
+            if (showEma) {
+                add(PriceOverlay(ema12, ArgentGreen))
+                add(PriceOverlay(ema26, Color(0xFF4795FF)))
+            }
+            if (showBollinger) {
+                add(PriceOverlay(bollingerUpper, Color(0xFFBA85FF)))
+                add(PriceOverlay(bollingerLower, Color(0xFFBA85FF)))
+            }
+            if (showVwap && vwapValue != null) add(PriceOverlay(List(safePoints.size) { vwapValue }, ArgentRed))
+        }
+        val chartScale = remember(safePoints, overlays) {
+            ChartGeometry.scale(safePoints + overlays.flatMap { it.points.filter(Float::isFinite) })
+        }
         val axisValues = chartScale.axisValues
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            IndicatorToggle(if (language == "en") "EMA" else "EMA", showEma) { showEma = !showEma }
+            IndicatorToggle(if (language == "en") "Bollinger" else "Bollinger", showBollinger) { showBollinger = !showBollinger }
+            IndicatorToggle(if (language == "en") "VWAP" else "VWAP", showVwap, enabled = vwapValue != null) { showVwap = !showVwap }
+            IndicatorToggle("MACD", showMacd) { showMacd = !showMacd }
+        }
         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(68.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 axisValues.forEach { value ->
@@ -116,7 +144,20 @@ internal fun ChartPanel(
                 lineColor = ArgentGold,
                 gridColor = ArgentLine.copy(alpha = 0.65f),
                 fillColor = ArgentGold,
+                overlays = overlays,
             )
+        }
+        if (showMacd) {
+            val macdPoints = remember(safePoints) { ChartIndicators.macd(safePoints) }
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("MACD", color = ArgentMuted, fontSize = 9.sp, modifier = Modifier.width(68.dp))
+                SharedPricePlot(
+                    points = macdPoints,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    lineColor = ArgentGreen,
+                    gridColor = ArgentLine.copy(alpha = 0.45f),
+                )
+            }
         }
         Row(Modifier.fillMaxWidth().padding(start = 68.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             chartScale.sampleLabels.forEach { label ->
@@ -137,6 +178,14 @@ internal fun ChartPanel(
             TechnicalMetric("RSI 14", analysis?.rsi14 ?: "—")
             TechnicalMetric("SMA 20", analysis?.sma20 ?: "—")
             TechnicalMetric("SMA 50", analysis?.sma50 ?: "—")
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TechnicalMetric("EMA 12 / 26", "${analysis?.ema12 ?: "—"} / ${analysis?.ema26 ?: "—"}")
+            TechnicalMetric("MACD / signal", "${analysis?.macd ?: "—"} / ${analysis?.macdSignal ?: "—"}")
+            TechnicalMetric("Bollinger 20", "${analysis?.bollingerLower20 ?: "—"} / ${analysis?.bollingerUpper20 ?: "—"}")
+            TechnicalMetric("VWAP · 1m", analysis?.vwap ?: "—")
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TechnicalMetric(UiStrings.text(UiTextKey.TWENTY_SAMPLE_CHANGE, language), analysis?.change20Pct ?: "—")
             TechnicalMetric(UiStrings.text(UiTextKey.SAMPLE_COUNT, language), analysis?.sampleCount?.toString() ?: "0")
         }
@@ -155,6 +204,28 @@ internal fun ChartPanel(
             fontSize = 9.sp,
         )
     }
+}
+
+@Composable
+private fun IndicatorToggle(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Text(
+        label,
+        color = when {
+            !enabled -> ArgentMuted.copy(alpha = 0.45f)
+            selected -> ArgentGold
+            else -> ArgentMuted
+        },
+        fontSize = 9.sp,
+        modifier = Modifier
+            .background(if (selected && enabled) ArgentGold.copy(alpha = 0.12f) else ArgentPanel, RoundedCornerShape(5.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    )
 }
 
 @Composable

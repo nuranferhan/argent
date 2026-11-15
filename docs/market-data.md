@@ -1,23 +1,30 @@
 # Piyasa verileri ve Binance Spot Testnet
 
-ARGENT, piyasa verisi ve emir yürütme için ayrı akışlar kullanır: Binance public crypto kotasyonları, canlı feed olmadığında paper-simulated BIST ve ek enstrüman fiyatları, isteğe bağlı sağlayıcı kaynaklı BIST kotasyonları, kullanıcı tarafından sağlanan BIST geçmiş verisi replay'i, dahili matching ve Binance Spot Testnet'e gönderilen emirler. Piyasa verisi, gerçek parayla işlem yapıldığı anlamına gelmez.
+ARGENT piyasa verisi ile emir yürütmeyi ayrı tutar. Harici sağlayıcı erişimleri yalnızca gateway sunucusundan yapılır; mobil ve masaüstü istemciler normalize edilmiş ARGENT API yanıtlarını alır.
 
-## Genel erişime açık kripto fiyatları
+## Kripto kotasyonları
 
-Varsayılan ayar `MARKET_DATA_MODE=BINANCE_PUBLIC` değeridir: gerçek crypto ticker'ları Binance public WebSocket üzerinden API key olmadan alınır. BIST fiyatları varsayılan olarak başlangıç değerleri belirlenmiş, paper etiketi taşıyan ve küçük bir random walk kullanan simülasyonla üretilir. `ISTFIN_BIST` seçildiğinde canlı kotasyon eksik veya eskiyse bu fallback çalışmaya devam eder; güncel sağlayıcı kotasyonları önceliklidir. Borsa İstanbul piyasa verisini yetkili veri dağıtım şirketleri üzerinden sunar. Public bir web sayfası veya resmi olmayan scraper, ARGENT'te feed gösterme izninin yerine geçmez. İsteğe bağlı istfin adapter'ı API key ve sağlayıcı yetkisi gerektirir; etkinleştirmeden önce güncel fiyatı, gecikmeyi, yetki kapsamını ve gösterim haklarını doğrulayın. Sağlayıcı key'ini yok sayılan yerel `.env` dosyasında veya deployment secret store içinde tutun; commit etmeyin. Normal ARGENT emirleri BIST'e değil dahili matching engine'e gider. `MARKET_DATA_MODE=SIMULATED`, her enstrüman için paper fiyatlarını seçer. Nasdaq referans kotasyonları ve haber başlıkları Finnhub API key ile etkinleştirilebilir; sağlayıcı limitleri ve gösterim lisansı geçerlidir. Binance Spot Testnet emir yürütmesi ayrı yapılandırılır ve yalnızca Testnet'e ait kimlik bilgilerini kullanır.
+Varsayılan mod `MARKET_DATA_MODE=SIMULATED` ayarıyla bütün varlıklar için ARGENT'in paper fiyatlarını kullanır. Binance ve CoinGecko sağlayıcı kodları korunmuştur; canlı veri ancak `MARKET_DATA_MODE=BINANCE_PUBLIC` ve `MARKET_DATA_LICENSE_CONFIRMED=true` birlikte ayarlandığında açılır. Lisans/halka açık gösterim hakları teyit edilene kadar bu onay `false` kalmalıdır. BINANCE_PUBLIC modunda Binance akışı ve CoinGecko fallback'i devreye girer; kotasyonlarda kaynak ve zaman belirtilir.
 
-Paper fiyat üretimi `MARKET_SIMULATION_SEED` ile tekrarlanabilir. Varsayılan seed `10645015`'tir; farklı bir değer verilirse yeniden başlatmalarda aynı başlangıç koşulundan türeyen farklı bir paper akışı oluşur. Bu ayar gerçek piyasa verisi sağlamaz.
+Binance public verisini ürün içinde göstermeden önce Binance kullanım koşullarını, kaynak atfı ve yeniden dağıtım/lisans gerekliliklerini doğrulayın. Bu depodaki entegrasyon emir göndermez; Binance Spot Testnet emirleri ayrı bir özelliktir.
 
-Kapanan mumlar Flyway `V2__market_candles.sql` migration'ıyla kurulan `market_candles` tablosunda sembol/aralık/açılış zamanı anahtarıyla saklanır. Gateway `GET /api/v1/candles/{symbol}/{interval}` üzerinden `1m`, `5m`, `15m`, `60m` ve `1d` aralıklarını, en fazla 2.000 mumla sunar. Büyük aralıklar kapanan 1 dakikalık mumlardan türetilir; yazımlar toplu yapılır. Grafik geçmişi ve teknik analiz, mevcut olduğunda saklanan 1 dakikalık mumları kullanır. 1 dakikalık mumlar 30 gün, daha büyük aralıklar 5 yıl saklanır.
+## BIST ve ABD hisseleri
 
-Yerel geliştirme için key'i yok sayılan kök `.env` dosyasına ekleyip gateway'i yeniden derleyin. Key'i sohbete yapıştırmayın veya commit etmeyin:
+BIST hisseleri, fonlar, opsiyonlar ve VİOP ile ABD hisseleri varsayılan olarak ARGENT tarafından üretilen paper simülasyon fiyatlarını kullanır. `BIST_SIMULATION_ENABLED` ve `US_SIMULATION_ENABLED` varsayılan olarak `true` değerindedir; yalnızca yönetici API'siyle kapatılabilir. Simüle fiyatlar emir defteri, mum geçmişi, işlem geçmişi veya hacim verisi olarak sunulmaz. Fiyat kartları kaynak türünü açıkça belirtir.
 
-```dotenv
-MARKET_DATA_MODE=ISTFIN_BIST
-ISTFIN_API_KEY=your_provider_key
-```
+Simülasyon başlangıç akışı `MARKET_SIMULATION_SEED` ile tekrarlanabilir; varsayılan değer `10645015`'tir. Bu ayar gerçek piyasa verisi üretmez. Simülasyon anahtarını değiştirdikten sonra gateway'i yeniden başlatın.
 
-Gateway, yapılandırılmış tüm BIST sembollerini tek istekte sorgular; `429` retry ipuçlarına uyar ve sağlayıcı hatalarında bekleme süresini artırır. Kotasyonlarda sağlayıcının `asOf` zamanı bulunur. Sağlayıcı bid/ask döndürmüyorsa sentetik bid/ask üretilmez. API key tek başına piyasa verisini yeniden dağıtma veya gösterme hakkı vermez; ARGENT'te planladığınız gösterim biçimi için gerekli izni alın.
+## Haberler ve Türkçe başlıklar
+
+Haber akışı Federal Reserve, SEC, ECB ve TCMB'nin izin listesine alınmış resmî RSS/Atom uç noktalarından yalnızca başlık, kaynak, yayın zamanı ve özgün bağlantıyı alır. Tam haber gövdesi saklanmaz; haber görselleri istemciye indirilmez. Her iki arayüz dilinde sunucu, Groq uyumlu AI anahtarı yapılandırılmışsa başlığın dilini algılar ve gerekirse hedef dile çevirir (Türkçe arayüzde İngilizce, İngilizce arayüzde Türkçe başlıklar); çeviriyi makale bağlantısına göre çalışma süresince önbelleğe alır. Üçüncü taraf çeviri yedeği (MyMemory) kaldırılmıştır: AI anahtarı yoksa ya da çağrı başarısız olursa özgün başlık gösterilir. İstemci, çeviri hazır olana kadar kısa aralıklarla yeniden sorar.
+
+## Grafik geçmişi ve simülasyon ayrımı
+
+Yalnızca simüle olmayan kotasyonlar mum deposuna ve teknik analiz geçmişine girer. Simüle BIST/ABD fiyatlarından geçmiş mum, hacim veya işlem üretimi yapılmaz. Kalıcı mumlar Flyway `V2__market_candles.sql` migration'ıyla kurulan `market_candles` tablosunda saklanır; API `1m`, `5m`, `15m`, `60m` ve `1d` aralıklarını sunar.
+
+## Kaynak kullanımı ve haklar
+
+Binance ve CoinGecko verileri public endpoint'lerden sunulur; public erişim, ticari gösterim ya da yeniden dağıtım lisansı verildiği anlamına gelmez. Hedef deployment ve kullanıcı gösterimi için sağlayıcı şartlarını/izinlerini dağıtımdan önce doğrulayın. BIST/ABD simülasyonları lisanslı borsa kotasyonu değildir. ARGENT'in normal emirleri dahili eşleştirme motoruna gider.
 
 ## Binance Spot Testnet
 
@@ -81,3 +88,21 @@ Invoke-RestMethod http://127.0.0.1:8080/api/v1/admin/market-data/bist/replay `
 Yanıt replay ID'si, state, satır sayısı ve işlenen satır sayısını içerir. Ticker güncellemeleri normal ticker stream'ine `bist-csv-replay` kaynağıyla gönderilir. Bu, geçmiş verinin oynatılmasıdır; lisanslı canlı BIST feed'i veya BIST işlem yeri değildir.
 
 Binance Spot Testnet imzalı istekleri, yerel saat sapmasına tolerans göstermek için sabit Testnet server-time endpoint'iyle timestamp eşlemesi yapar. Kimlik bilgileri gateway üzerinde kalır ve desktop client'a gönderilmez.
+
+## Dış kaynak kayıtları (Faz 0.5)
+
+SIMULATED modda gateway'den dışarı yalnızca aşağıdaki "açık" kaynaklara çıkış olur. "Kapalı" satırlar kodda durur ama çağrılmaz.
+
+| Kaynak | Adres | Kullanım | Atıf / koşul | Durum | Kapatma yolu |
+| --- | --- | --- | --- | --- | --- |
+| Frankfurter | api.frankfurter.dev | Günlük USD/TRY referans kuru (yalnızca gösterim/çevrim) | Lisanslar ekranında anılır | Açık | Kur çevrimi yoksa USD'ye düşer; kodda endpoint parametresi |
+| Federal Reserve RSS | federalreserve.gov/feeds/press_all.xml | Başlık, kaynak, zaman, özgün bağlantı | Yayıncıya aittir; tam metin saklanmaz | Açık | `OFFICIAL_FEEDS` listesinden çıkar |
+| U.S. SEC RSS | sec.gov/news/pressreleases.rss | Aynı | Aynı | Açık | Aynı |
+| ECB RSS | ecb.europa.eu/rss/press.html | Aynı | Aynı | Açık | Aynı |
+| TCMB RSS | tcmb.gov.tr (RSS) | Aynı | Aynı | Açık | Aynı |
+| AI sağlayıcı (varsayılan Groq) | api.groq.com/openai/v1 | Asistan ve haber çevirisi | Gizlilik politikasında ve rıza metninde belirtilir; ad/e-posta/kimlik gönderilmez | Açık (anahtar varsa) | `ARGENT_AI_API_KEY` boş bırakılır |
+| Binance public | api.binance.com | Canlı kripto kotasyonu, USDT/TRY | Kullanım koşulları doğrulanmadı | Kapalı | `MARKET_DATA_MODE=SIMULATED` (varsayılan) |
+| CoinGecko | api.coingecko.com | Kripto referans verisi | Ücretsiz plan atıf ister; ticari lisans yok | Kapalı | Aynı |
+| MyMemory | api.mymemory.translated.net | Eski çeviri yedeği | — | Kaldırıldı | — |
+
+Binance çağrısı (USDT/TRY dahil) yalnızca `MARKET_DATA_MODE=BINANCE_PUBLIC` ve `MARKET_DATA_LICENSE_CONFIRMED=true` birlikte ayarlıysa yapılır.

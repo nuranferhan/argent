@@ -1,6 +1,9 @@
 package com.argent.android
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +60,14 @@ internal fun TechnicalAnalysisCard(analysis: TechnicalAnalysisDto?) {
                 TechnicalValue("SMA 50", analysis?.sma50 ?: "—")
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TechnicalValue("EMA 12 / 26", "${analysis?.ema12 ?: "—"} / ${analysis?.ema26 ?: "—"}")
+                TechnicalValue("MACD / signal", "${analysis?.macd ?: "—"} / ${analysis?.macdSignal ?: "—"}")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TechnicalValue("Bollinger 20", "${analysis?.bollingerLower20 ?: "—"} / ${analysis?.bollingerUpper20 ?: "—"}")
+                TechnicalValue("VWAP · 1m", analysis?.vwap ?: "—")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TechnicalValue(
                     UiStrings.text(UiTextKey.TWENTY_SAMPLE_CHANGE, language),
                     analysis?.change20Pct?.let { "$it%" } ?: "—",
@@ -92,7 +103,7 @@ private fun TechnicalValue(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = Muted, fontSize = 9.sp)
-        Text(value, color = Color(0xFFE0E4E8), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+        Text(value, color = AppText, fontSize = 10.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -125,8 +136,8 @@ internal fun OrderBookCard(
                 Text(if (language == "en") "BUY" else "ALIŞ", color = Green)
                 Text(if (language == "en") "SELL" else "SATIŞ", color = Red)
             }
-            val bids = book.bids.take(5).reversed()
-            val asks = book.asks.take(5)
+            val bids = book.bids.take(BOOK_LEVELS)
+            val asks = book.asks.take(BOOK_LEVELS)
             if (bids.isEmpty() && asks.isEmpty()) {
                 Text(
                     if (language == "en") {
@@ -139,52 +150,69 @@ internal fun OrderBookCard(
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
-            (0 until maxOf(bids.size, asks.size)).forEach { i ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val bestBid = book.bestBid?.toDoubleOrNull()
+            val bestAsk = book.bestAsk?.toDoubleOrNull()
+            if (bestBid != null && bestAsk != null && bestBid > 0.0 && bestAsk >= bestBid) {
+                val spread = bestAsk - bestBid
+                Text(
+                    (if (language == "en") "Spread " else "Fark ") + String.format(Locale.US, "%.4f", spread).trimEnd('0').trimEnd('.') +
+                        String.format(Locale.US, " (%.3f%%)", spread / bestAsk * 100.0),
+                    color = Muted,
+                    fontSize = 10.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                )
+            }
+            // Plain price × size rows (no coloured depth bars): bids on the left, asks on the right.
+            val emptySide = if (language == "en") "No bids" else "Alış emri yok"
+            val emptyAskSide = if (language == "en") "No asks" else "Satış emri yok"
+            val rows = maxOf(bids.size, asks.size)
+            (0 until rows).forEach { i ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val bid = bids.getOrNull(i)
                     val ask = asks.getOrNull(i)
-                    Text(
-                        bid?.let {
-                            "${it.price}  ×  ${it.quantity}"
-                        } ?: "",
-                        color = Green,
-                        modifier =
-                            Modifier.weight(
-                                1f,
-                            ).then(
-                                if (readOnly) {
-                                    Modifier
-                                } else {
-                                    Modifier.clickable {
-                                        bid?.price?.let(onPrice)
-                                    }
-                                },
-                            ),
-                        fontSize = 11.sp,
+                    BookCell(
+                        text = bid?.let { "${it.price}  ×  ${it.quantity}" }
+                            ?: if (i == 0 && bids.isEmpty()) emptySide else "",
+                        color = if (bid == null) Muted else Green,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.weight(1f),
+                        onClick = if (readOnly || bid == null) null else ({ onPrice(bid.price) }),
                     )
-                    Text(
-                        ask?.let {
-                            "${it.price}  ×  ${it.quantity}"
-                        } ?: "",
-                        color = Red,
-                        modifier =
-                            Modifier.weight(
-                                1f,
-                            ).then(
-                                if (readOnly) {
-                                    Modifier
-                                } else {
-                                    Modifier.clickable {
-                                        ask?.price?.let(onPrice)
-                                    }
-                                },
-                            ),
-                        fontSize = 11.sp,
+                    BookCell(
+                        text = ask?.let { "${it.price}  ×  ${it.quantity}" }
+                            ?: if (i == 0 && asks.isEmpty()) emptyAskSide else "",
+                        color = if (ask == null) Muted else Red,
                         textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f),
+                        onClick = if (readOnly || ask == null) null else ({ onPrice(ask.price) }),
                     )
                 }
             }
         }
+    }
+}
+
+private const val BOOK_LEVELS = 8
+
+@Composable
+private fun BookCell(
+    text: String,
+    color: Color,
+    textAlign: TextAlign,
+    modifier: Modifier,
+    onClick: (() -> Unit)?,
+) {
+    Box(modifier.height(22.dp).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)) {
+        Text(
+            text,
+            color = color,
+            fontSize = 12.sp,
+            textAlign = textAlign,
+            maxLines = 1,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 4.dp),
+        )
     }
 }
 
@@ -235,7 +263,7 @@ internal fun PublicMarketTradesCard(
                         ?.stripTrailingZeros()
                         ?.toPlainString() ?: trade.quantity
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(trade.symbol, color = Color(0xFFE0E4E8), fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                    Text(trade.symbol, color = AppText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                     Text(
                         "$quantity × $price${if (quoteAsset.isBlank()) "" else " $quoteAsset"}",
                         color = Muted,

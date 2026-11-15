@@ -19,6 +19,8 @@ import java.time.Duration
 class DailyFxRatesService(
     private val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build(),
     private val endpoint: String = "https://api.frankfurter.dev/v2/rates?base=USD&quotes=TRY",
+    /** Only true when live crypto data is explicitly licensed and enabled; otherwise no Binance call is made. */
+    private val liveUsdtEnabled: Boolean = false,
 ) {
     data class Snapshot(val usdPerCurrency: Map<String, BigDecimal>, val date: String, val available: Boolean)
 
@@ -43,7 +45,8 @@ class DailyFxRatesService(
                     "USD" to BigDecimal.ONE,
                     "TRY" to BigDecimal.ONE.divide(rate, 12, java.math.RoundingMode.HALF_UP),
                 )
-            runCatching {
+            var liveUsdt = false
+            if (liveUsdtEnabled) runCatching {
                 val spotRequest =
                     HttpRequest.newBuilder(URI("https://api.binance.com/api/v3/ticker/price?symbol=USDTTRY"))
                         .timeout(Duration.ofSeconds(4)).header("Accept", "application/json").GET().build()
@@ -54,19 +57,24 @@ class DailyFxRatesService(
                         json.parseToJsonElement(
                             spotResponse.body(),
                         ).jsonObject.getValue("price").jsonPrimitive.content.toBigDecimal()
-                    if (usdtTry.signum() > 0) rates["USDT"] = usdtTry.divide(rate, 12, java.math.RoundingMode.HALF_UP)
+                    if (usdtTry.signum() > 0) {
+                        rates["USDT"] = usdtTry.divide(rate, 12, java.math.RoundingMode.HALF_UP)
+                        liveUsdt = true
+                    }
                 }
             }
+            // USDT is a USD stablecoin: when the live USDT/TRY quote is unreachable, value it at par.
+            rates.putIfAbsent("USDT", BigDecimal.ONE)
             Snapshot(
                 usdPerCurrency = rates,
-                date = row.getValue("date").jsonPrimitive.content + if ("USDT" in rates) " + live USDT/TRY" else "",
+                date = row.getValue("date").jsonPrimitive.content + if (liveUsdt) " + live USDT/TRY" else "",
                 available = true,
             ).also { cached = now to it }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             log.warn("Daily FX refresh failed; using cached rates when available: {}", failure.message)
-            cached?.second ?: Snapshot(mapOf("USD" to BigDecimal.ONE), "unavailable", false)
+            cached?.second ?: Snapshot(mapOf("USD" to BigDecimal.ONE, "USDT" to BigDecimal.ONE), "unavailable", false)
         }
     }
 

@@ -106,9 +106,9 @@ internal object LegacyEnglishUiCatalogPart6 {
                     " custody provider is connected."
             ),
             (
-                "Piyasa veri akışı bağlantısız veya gecikmeli görünüyor"
+                "Piyasa veri akışı kullanılamıyor veya güncel değil"
             ) to (
-                "Market data feed appears disconnected or delayed"
+                "Market data feed is unavailable or stale"
             ),
             (
                 "Bu sembolde henüz işlem yok"
@@ -126,11 +126,9 @@ internal object LegacyEnglishUiCatalogPart6 {
                 "DATA"
             ),
             (
-                "FINNHUB_API_KEY ekleyince hesabınızın kapsamındaki Nasdaq referans" +
-                    " fiyatları ve haber akışı açılır. Demo fiyatı gösterilmiyor."
+                "Kripto: Binance public feed. BIST ve ABD hisseleri simüle edilir."
             ) to (
-                "Add FINNHUB_API_KEY to enable Nasdaq reference quotes and news" +
-                    " available under your account. Demo prices are not shown."
+                "Crypto: Binance public feed. BIST and US equities are simulated."
             ),
             (
                 "Bu onay emri ARGENT dahili eşleştirme motoruna gönderir."

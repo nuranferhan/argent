@@ -26,6 +26,7 @@ dependencies {
     implementation("io.micrometer:micrometer-registry-prometheus:1.16.6")
     implementation("io.micrometer:micrometer-core:1.16.6")
     implementation("com.auth0:java-jwt:4.4.0")
+    implementation("com.sun.mail:jakarta.mail:2.0.1")
     implementation("org.mindrot:jbcrypt:0.4")
     implementation("redis.clients:jedis:5.2.0")
     implementation("com.zaxxer:HikariCP:6.0.0")
@@ -34,6 +35,7 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql:13.12.0")
     implementation("org.jetbrains.exposed:exposed-core:0.56.0")
     implementation("org.jetbrains.exposed:exposed-jdbc:0.56.0")
+    implementation("com.google.firebase:firebase-admin:9.11.0")
 
     testImplementation("com.h2database:h2:2.3.232")
     testImplementation("com.zaxxer:HikariCP:6.0.0")

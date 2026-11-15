@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.InstrumentDto
 import com.argent.client.core.OrderBookDto
@@ -42,9 +46,12 @@ import com.argent.client.core.TradeDto
 import com.argent.client.core.UiStrings
 import com.argent.client.core.UiTextKey
 import com.argent.client.core.placeOrder
+import com.argent.client.core.placeOcoOrder
+import com.argent.client.core.OcoOrderRequestDto
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TradePage(
     api: ArgentApi,
@@ -55,7 +62,7 @@ internal fun TradePage(
     book: OrderBookDto,
     marketTrades: List<TradeDto>,
     analysis: TechnicalAnalysisDto?,
-    prices: List<Float>,
+    prices: List<ChartTick>,
     busy: Boolean,
     isGuest: Boolean = false,
     guestAccessSection: String? = null,
@@ -65,6 +72,7 @@ internal fun TradePage(
     onRefresh: suspend () -> Unit,
     marketRefreshSeconds: Int,
     onDraftChange: (String, String, String, String) -> Unit,
+    onPendingLimitOrderCreated: () -> Unit = {},
 ) {
     val language = LocalUiLanguage.current
 
@@ -78,6 +86,9 @@ internal fun TradePage(
     var type by remember { mutableStateOf("LIMIT") }
     var quantity by remember { mutableStateOf("1") }
     var price by remember { mutableStateOf("") }
+    var stopPrice by remember { mutableStateOf("") }
+    var trailPercent by remember { mutableStateOf("2") }
+    var ocoPrices by remember { mutableStateOf(listOf("", "", "", "")) }
     LaunchedEffect(symbol, side, type, quantity, price) { onDraftChange(side, type, quantity, price) }
     val instrument = instruments.firstOrNull { it.symbol == symbol }
     val sourceBadge =
@@ -91,6 +102,7 @@ internal fun TradePage(
         }
     val quantityValue = quantity.trim().replace(',', '.').toBigDecimalOrNull()
     val priceValue = price.trim().replace(',', '.').toBigDecimalOrNull()
+    val stopPriceValue = stopPrice.trim().replace(',', '.').toBigDecimalOrNull()
     val lotSize = instrument?.lotSize?.toBigDecimalOrNull()
     val tickSize = instrument?.tickSize?.toBigDecimalOrNull()
     val validation =
@@ -101,23 +113,31 @@ internal fun TradePage(
                 text(UiTextKey.QUANTITY_LOT_STEP, instrument.lotSize)
             type == "MARKET" && ticker?.price?.toBigDecimalOrNull() == null ->
                 text(UiTextKey.MARKET_PRICE_WAITING)
-            type != "MARKET" && (priceValue == null || priceValue.signum() <= 0) ->
+            type in setOf("LIMIT", "IOC", "FOK", "STOP_LIMIT") && (priceValue == null || priceValue.signum() <= 0) ->
                 text(UiTextKey.PRICE_POSITIVE)
-            type != "MARKET" &&
+            type in setOf("STOP", "STOP_LIMIT") && (stopPriceValue == null || stopPriceValue.signum() <= 0) ->
+                if (language == "en") "Stop price must be positive." else "Stop fiyatı pozitif olmalı."
+            type == "TRAILING_STOP" && (side != "SELL" || trailPercent.trim().replace(',', '.').toBigDecimalOrNull()?.let { it.signum() <= 0 || it > java.math.BigDecimal("20") } != false) ->
+                if (language == "en") "Trailing stop is for SELL positions; trail must be 0–20%." else "İz süren stop yalnızca SAT pozisyonlarında, %0–20 aralığında kullanılabilir."
+            type in setOf("OCO", "BRACKET") && (type == "BRACKET" && side != "SELL" || ocoPrices.any { it.trim().replace(',', '.').toBigDecimalOrNull()?.signum()?.let { sign -> sign <= 0 } != false }) ->
+                if (language == "en") "Choose SELL and enter four positive trigger and limit prices." else "SAT seçin ve dört pozitif tetikleme/limit fiyatı girin."
+            type in setOf("LIMIT", "IOC", "FOK", "STOP_LIMIT") &&
                 tickSize != null &&
                 priceValue != null &&
                 priceValue.remainder(tickSize).signum() != 0 ->
                 text(UiTextKey.PRICE_TICK_STEP, instrument.tickSize)
+            type in setOf("STOP", "STOP_LIMIT") && tickSize != null && stopPriceValue != null && stopPriceValue.remainder(tickSize).signum() != 0 ->
+                if (language == "en") "Stop price must follow tick size ${instrument.tickSize}." else "Stop fiyatı tick adımına uygun olmalı (${instrument.tickSize})."
             else -> null
         }
     val notional =
         runCatching {
-            val px = if (type == "MARKET") ticker?.price ?: "0" else price.ifBlank { "0" }
+            val px = when (type) { "MARKET" -> ticker?.price ?: "0"; "STOP" -> stopPrice.ifBlank { "0" }; else -> price.ifBlank { "0" } }
             java.math.BigDecimal(px).multiply(java.math.BigDecimal(quantity.ifBlank { "0" }))
                 .setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()
         }.getOrElse { "—" }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
+        item(key = "symbols") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 instruments.forEach {
                         instrument ->
@@ -128,7 +148,7 @@ internal fun TradePage(
                 }
             }
         }
-        item {
+        item(key = "quote") {
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,11 +169,19 @@ internal fun TradePage(
                             fontSize = 10.sp,
                         )
                     }
-                    Text(
-                        "Bid ${ticker?.bid ?: book.bestBid ?: "—"}   Ask ${ticker?.ask ?: book.bestAsk ?: "—"}",
-                        color = Muted,
-                        fontSize = 11.sp,
-                    )
+                    val bidText = ticker?.bid ?: book.bestBid
+                    val askText = ticker?.ask ?: book.bestAsk
+                    if (bidText != null || askText != null) {
+                        Text(
+                            listOfNotNull(bidText?.let { "Bid $it" }, askText?.let { "Ask $it" }).joinToString("   "),
+                            color = Muted,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    ticker?.dailyChangePercent?.toDoubleOrNull()?.let { PercentBadge(it, Modifier.padding(top = 4.dp)) }
+                    if (ticker?.source == "argent-sim") {
+                        Text(if (language == "en") "Simulation · session data" else "Simülasyon · oturum verisi", color = Muted, fontSize = 9.sp)
+                    }
                     Spacer(Modifier.height(8.dp))
                     TextButton(onClick = { chartExpanded = !chartExpanded }, contentPadding = PaddingValues(0.dp)) {
                         Text(
@@ -166,21 +194,27 @@ internal fun TradePage(
                             fontSize = 10.sp,
                         )
                     }
+                    val chartTrades =
+                        remember(marketTrades, symbol) {
+                            marketTrades.filter { it.symbol == symbol && it.executedAt > 0 }
+                                .map { ChartTrade(it.executedAt, it.quantity.toDoubleOrNull() ?: 0.0) }
+                        }
                     PriceChart(
+                        symbol,
                         prices,
-                        Modifier.fillMaxWidth().height(if (chartExpanded) 220.dp else 54.dp).clickable {
-                            chartExpanded = !chartExpanded
-                        },
-                        currentPrice = ticker?.price?.toFloatOrNull(),
+                        chartTrades,
+                        Modifier.fillMaxWidth().height(if (chartExpanded) 300.dp else 190.dp),
+                        analysis = analysis,
+                        compact = !chartExpanded,
                     )
                 }
             }
         }
-        item { TechnicalAnalysisCard(analysis) }
-        item { OrderBookCard(book, readOnly = isGuest) { price = it } }
-        item { PublicMarketTradesCard(marketTrades, instrument?.quoteAsset.orEmpty()) }
+        item(key = "technical") { TechnicalAnalysisCard(analysis) }
+        item(key = "orderbook") { OrderBookCard(book, readOnly = isGuest) { price = it } }
+        // Order entry sits directly under the order book (tap a level to fill the price) and above recent public trades.
         guestAccessSection?.let { section ->
-            item {
+            item(key = "guestSection") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -198,15 +232,8 @@ internal fun TradePage(
                 }
             }
         }
-        item {
-            ExternalMarketSection(api, onMessage, marketRefreshSeconds, isGuest, onRequireLogin = {
-                onMessage(
-                    text(UiTextKey.ALERTS_SIGN_IN_REQUIRED),
-                )
-            })
-        }
         if (isGuest && guestAccessSection == null) {
-            item {
+            item(key = "guestTrade") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -226,7 +253,7 @@ internal fun TradePage(
                 }
             }
         } else if (!isGuest) {
-            item {
+            item(key = "order") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (language == "en") "ORDER" else "EMİR", fontWeight = FontWeight.Bold, color = Gold)
@@ -234,16 +261,25 @@ internal fun TradePage(
                             Choice(if (language == "en") "BUY" else "AL", side == "BUY") { side = "BUY" }
                             Choice(if (language == "en") "SELL" else "SAT", side == "SELL") { side = "SELL" }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("LIMIT", "MARKET", "IOC", "FOK").forEach { Choice(it, type == it) { type = it } }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("LIMIT", "MARKET", "IOC", "FOK", "STOP", "STOP_LIMIT", "TRAILING_STOP", "OCO", "BRACKET").forEach { Choice(orderTypeLabel(it, language), type == it) { type = it; if (it == "MARKET" || it in setOf("STOP", "TRAILING_STOP", "OCO", "BRACKET")) price = ""; if (it !in setOf("STOP", "STOP_LIMIT")) stopPrice = "" } }
                         }
-                        if (type != "MARKET") {
+                        if (type in setOf("LIMIT", "IOC", "FOK", "STOP_LIMIT")) {
                             Field(
                                 if (language == "en") "Price" else "Fiyat",
                                 price,
                                 { price = it },
                                 KeyboardType.Decimal,
                             )
+                        }
+                        if (type in setOf("STOP", "STOP_LIMIT")) {
+                            Field(if (language == "en") "Stop price" else "Stop fiyatı", stopPrice, { stopPrice = it }, KeyboardType.Decimal)
+                        }
+                        if (type == "TRAILING_STOP") Field(if (language == "en") "Trail %" else "İz mesafesi %", trailPercent, { trailPercent = it }, KeyboardType.Decimal)
+                        if (type in setOf("OCO", "BRACKET")) {
+                            listOf(if (language == "en") "Take-profit trigger" else "Kâr tetik fiyatı", if (language == "en") "Take-profit limit" else "Kâr limit fiyatı", if (language == "en") "Stop-loss trigger" else "Zarar tetik fiyatı", if (language == "en") "Stop-loss limit" else "Zarar limit fiyatı").forEachIndexed { index, label ->
+                                Field(label, ocoPrices[index], { value -> ocoPrices = ocoPrices.toMutableList().also { it[index] = value } }, KeyboardType.Decimal)
+                            }
                         }
                         Field(
                             if (language == "en") "Quantity" else "Miktar",
@@ -287,7 +323,7 @@ internal fun TradePage(
                                                     text(UiTextKey.MARKET_PRICE_WAITING)
                                                 }
                                             }
-                                            if (type != "MARKET") {
+                                            if (type in setOf("LIMIT", "IOC", "FOK", "STOP_LIMIT")) {
                                                 require(
                                                     !normalizedPrice.isNullOrBlank() &&
                                                         normalizedPrice.toBigDecimal() > java.math.BigDecimal.ZERO,
@@ -295,26 +331,50 @@ internal fun TradePage(
                                                     text(UiTextKey.PRICE_POSITIVE)
                                                 }
                                             }
-                                            if (type != "MARKET" && tickSize != null) {
+                                            if (type in setOf("LIMIT", "IOC", "FOK", "STOP_LIMIT") && tickSize != null) {
                                                 require(
                                                     normalizedPrice?.toBigDecimal()?.remainder(tickSize)?.signum() == 0,
                                                 ) {
                                                     text(UiTextKey.PRICE_TICK_STEP, activeInstrument.tickSize)
                                                 }
                                             }
-                                            val result =
-                                                api.placeOrder(
+                                            val normalizedStopPrice = stopPrice.trim().replace(',', '.').ifBlank { null }
+                                            if (type in setOf("STOP", "STOP_LIMIT")) {
+                                                require(!normalizedStopPrice.isNullOrBlank() && normalizedStopPrice.toBigDecimal() > java.math.BigDecimal.ZERO) {
+                                                    if (language == "en") "Stop price must be positive." else "Stop fiyatı pozitif olmalı."
+                                                }
+                                                if (tickSize != null) require(normalizedStopPrice.toBigDecimal().remainder(tickSize).signum() == 0) {
+                                                    if (language == "en") "Stop price must follow tick size ${activeInstrument.tickSize}." else "Stop fiyatı tick adımına uygun olmalı (${activeInstrument.tickSize})."
+                                                }
+                                            }
+                                            if (type in setOf("OCO", "BRACKET")) {
+                                                val normalized = ocoPrices.map { it.trim().replace(',', '.') }
+                                                require(normalized.all { it.toBigDecimalOrNull()?.signum() == 1 }) {
+                                                    if (language == "en") "All OCO prices must be positive." else "Tüm OCO fiyatları pozitif olmalı."
+                                                }
+                                                val groupType = type
+                                                val result = api.placeOcoOrder(OcoOrderRequestDto(symbol, side, normalizedQuantity, normalized[0], normalized[1], normalized[2], normalized[3], UUID.randomUUID().toString(), groupType))
+                                                onMessage(if (language == "en") "$groupType accepted · ${result.reservedAmount} ${result.reservedAsset} reserved" else "$groupType kabul edildi · ${result.reservedAmount} ${result.reservedAsset} rezerve edildi")
+                                                onRefresh()
+                                            } else {
+                                            val result = api.placeOrder(
                                                     symbol,
                                                     side,
                                                     type,
                                                     normalizedQuantity,
                                                     normalizedPrice,
                                                     UUID.randomUUID().toString(),
+                                                    normalizedStopPrice,
+                                                    trailPercent.takeIf { type == "TRAILING_STOP" }?.trim()?.replace(',', '.'),
                                                 )
                                             onMessage(
                                                 text(UiTextKey.ORDER_RESULT, result.status, result.filledQuantity),
                                             )
+                                            if (type == "LIMIT" && result.accepted &&
+                                                (result.remainingQuantity.toBigDecimalOrNull()?.signum() ?: 0) > 0
+                                            ) onPendingLimitOrderCreated()
                                             onRefresh()
+                                            }
                                         } catch (
                                             e: Exception,
                                         ) {
@@ -368,6 +428,14 @@ internal fun TradePage(
                     }
                 }
             }
+        }
+        item(key = "publictrades") { PublicMarketTradesCard(marketTrades, instrument?.quoteAsset.orEmpty()) }
+        item(key = "external") {
+            ExternalMarketSection(api, onMessage, marketRefreshSeconds, isGuest, onRequireLogin = {
+                onMessage(
+                    text(UiTextKey.ALERTS_SIGN_IN_REQUIRED),
+                )
+            })
         }
     }
 }

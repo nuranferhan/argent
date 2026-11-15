@@ -1,7 +1,8 @@
 package com.argent.android
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.app.ActivityManager
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,22 +34,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.MeResponse
+import com.argent.client.core.me
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private val notificationOrderId = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ArgentMobile() }
+        captureNotificationIntent(intent)
+        setContent { ArgentMobile(notificationOrderId.value) { notificationOrderId.value = null } }
+        // Create the chart WebView once the first frame is idle so the market chart opens instantly later.
+        android.os.Looper.myQueue().addIdleHandler {
+            runCatching { ChartWebViewPool.prewarm(applicationContext) }
+            false
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureNotificationIntent(intent)
+    }
+
+    private fun captureNotificationIntent(intent: android.content.Intent?) {
+        notificationOrderId.value = intent?.data?.takeIf { it.scheme == "argent" && it.host == "orders" }
+            ?.lastPathSegment?.takeIf { it.length in 1..128 }
     }
 }
 
 @Composable
-private fun ArgentMobile() {
+private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("argent-ui", 0) }
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var scale by remember { mutableStateOf(prefs.getFloat("scale", 1f)) }
     var refresh by remember { mutableStateOf(prefs.getInt("refresh", 4)) }
     var marketRefresh by remember { mutableStateOf(prefs.getInt("marketRefresh", 60).coerceIn(60, 900)) }
+    var tourComplete by remember { mutableStateOf(prefs.getBoolean("first_launch_tour_complete", false)) }
     var language by remember {
         mutableStateOf((prefs.getString("language", "tr") ?: "tr").takeIf { it in setOf("tr", "en") } ?: "tr")
     }
@@ -56,6 +79,7 @@ private fun ArgentMobile() {
     var savedScale by remember { mutableStateOf(scale) }
     var savedRefresh by remember { mutableStateOf(refresh) }
     var savedMarketRefresh by remember { mutableStateOf(marketRefresh) }
+    var biometricEnabled by remember { mutableStateOf(prefs.getBoolean("biometric_lock", false)) }
     val density = LocalDensity.current
     val palette =
         if (dark) {
@@ -74,11 +98,11 @@ private fun ArgentMobile() {
                 Color(0xFFF3F5F8),
                 Color.White,
                 Color(0xFFD1D8E0),
-                Color(0xFF9A7410),
+                Color(0xFF86600A),
                 Color(0xFF087F55),
                 Color(0xFFC6283D),
-                Color(0xFF647181),
-                Color(0xFF26313D),
+                Color(0xFF566271),
+                Color(0xFF1B2530),
             )
         }
     MobilePaletteHolder.current = palette
@@ -87,6 +111,8 @@ private fun ArgentMobile() {
             if (dark) {
                 darkColorScheme(
                     primary = Gold,
+                    onPrimary = Ink,
+                    onSurfaceVariant = Muted,
                     background = Ink,
                     surface = Panel,
                     onBackground = AppText,
@@ -96,26 +122,65 @@ private fun ArgentMobile() {
             } else {
                 lightColorScheme(
                     primary = Gold,
+                    onPrimary = Color.White,
                     background = Ink,
                     surface = Panel,
+                    surfaceVariant = Ink,
                     onBackground = AppText,
                     onSurface = AppText,
+                    onSurfaceVariant = Muted,
+                    outline = Line,
+                    secondaryContainer = Gold.copy(alpha = .18f),
+                    onSecondaryContainer = AppText,
                     error = Red,
                 )
             },
     ) {
+        // Error texts on the sign-in screen (before MainScreen exists) must follow the chosen language too.
+        androidx.compose.runtime.SideEffect { uiLanguageSnapshot = language }
         CompositionLocalProvider(
             LocalDensity provides Density(density = density.density, fontScale = scale),
             LocalUiLanguage provides language,
         ) {
-            val api = remember { ArgentApi() }
+            val sessionStore = remember { SecureSessionStore(context) }
+            val api = remember {
+                ArgentApi(
+                    baseUrl = BuildConfig.GATEWAY_URL,
+                    initialTokens = sessionStore.load(),
+                    tokenPersistence = sessionStore::save,
+                    deviceId = sessionStore.deviceId(),
+                )
+            }
             var me by remember { mutableStateOf<MeResponse?>(null) }
             var guest by remember { mutableStateOf(false) }
-            if (me == null && !guest) {
+            var restoringSession by remember { mutableStateOf(api.token != null) }
+            LaunchedEffect(api, me?.userId) {
+                ArgentNotifications.ensureChannels(context)
+                if (me != null) runCatching { ArgentNotifications.syncToken(context, api) }
+            }
+            LaunchedEffect(restoringSession, tourComplete, guest, me?.userId) {
+                if (!restoringSession && tourComplete && (guest || me != null)) {
+                    (context as? MainActivity)?.reportFullyDrawn()
+                }
+            }
+            LaunchedEffect(api) {
+                if (api.token != null) me = runCatching { api.me() }.getOrNull()
+                restoringSession = false
+            }
+            if (restoringSession) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                }
+            } else if (!tourComplete) {
+                FirstLaunchTour {
+                    prefs.edit().putBoolean("first_launch_tour_complete", true).apply()
+                    tourComplete = true
+                }
+            } else if (me == null && !guest) {
                 LoginScreen(api, onLogin = { me = it }, onGuest = { guest = true })
             } else {
                 val activeUser = me ?: MeResponse("guest", "", if (language == "en") "Guest" else "Misafir", "GUEST")
-                MainScreen(api, activeUser, isGuest = guest, onMeChanged = {
+                val mainContent: @Composable () -> Unit = { MainScreen(api, activeUser, isGuest = guest, notificationOrderId = notificationOrderId, onConsumeNotificationOrder = consumeNotificationOrder, isLowRam = (context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true), onBiometricLockChanged = { enabled -> biometricEnabled = enabled; prefs.edit().putBoolean("biometric_lock", enabled).apply() }, onMeChanged = {
                     me = it
                     guest = false
                 }, onLogout = {
@@ -156,7 +221,19 @@ private fun ArgentMobile() {
                         "scale",
                         s,
                     ).putInt("refresh", r).putInt("marketRefresh", mr).putString("language", lang).apply()
-                })
+                }) }
+                if (me != null && biometricEnabled) {
+                    BiometricLockGate(
+                        language = language,
+                        onSignOut = {
+                            api.clearSession()
+                            me = null
+                        },
+                        content = mainContent,
+                    )
+                } else {
+                    mainContent()
+                }
             }
         }
     }
@@ -169,7 +246,6 @@ internal enum class Page(val title: String) {
     PORTFOLIO("Portföy"),
     ORDERS("Emirler"),
     ASSISTANT("AI"),
-    WORKSPACE("Çalışma alanı"),
     SETTINGS("Ayarlar"),
 }
 
@@ -179,7 +255,6 @@ internal fun Page.localizedTitle(language: String): String =
         Page.PORTFOLIO -> if (language == "en") "Portfolio" else "Portföy"
         Page.ORDERS -> if (language == "en") "Orders" else "Emirler"
         Page.ASSISTANT -> "AI"
-        Page.WORKSPACE -> if (language == "en") "Workspace" else "Çalışma alanı"
         Page.SETTINGS -> if (language == "en") "Settings" else "Ayarlar"
     }
 

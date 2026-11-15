@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.MeResponse
 import com.argent.client.core.googleAuthConfig
@@ -59,7 +62,7 @@ internal fun LoginScreen(
     onGuest: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var gateway by remember { mutableStateOf("http://10.0.2.2:8080") }
+    var gateway by remember { mutableStateOf(BuildConfig.GATEWAY_URL) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
@@ -90,12 +93,15 @@ internal fun LoginScreen(
                 }
             }
             Text("Emirler dahili sandbox eşleştirmesinde işlenir.", color = Muted, fontSize = 12.sp)
-            Field("Gateway URL", gateway, { gateway = it }, KeyboardType.Uri)
-            Text(
-                "Emülatör için 10.0.2.2; fiziksel telefon için bilgisayarın yerel ağ IP adresini kullan.",
-                color = Muted,
-                fontSize = 11.sp,
-            )
+            // The gateway address is fixed at build time; the field exists only in debug builds.
+            if (BuildConfig.DEBUG) {
+                Field("Gateway URL", gateway, { gateway = it }, KeyboardType.Uri)
+                Text(
+                    "Emülatör için 10.0.2.2; fiziksel telefon için bilgisayarın yerel ağ IP adresini kullan.",
+                    color = Muted,
+                    fontSize = 11.sp,
+                )
+            }
             Field("E-posta", email, { email = it }, KeyboardType.Email)
             Field("Şifre", password, { password = it }, secret = true)
             if (mode != "login") {
@@ -135,7 +141,7 @@ internal fun LoginScreen(
                         } catch (
                             failure: Exception,
                         ) {
-                            error = failure.message ?: "Bağlantı kurulamadı."
+                            error = userMessage(failure)
                         } finally {
                             busy = false
                             password = ""
@@ -192,7 +198,7 @@ internal fun LoginScreen(
                     } catch (
                         failure: Exception,
                     ) {
-                        error = failure.message ?: "Google ile giriş başarısız."
+                        error = googleSignInMessage(failure)
                     } finally {
                         busy = false
                     }
@@ -216,3 +222,21 @@ internal fun LoginScreen(
         }
     }
 }
+
+/** Explains why Google sign-in failed instead of the generic "Bir sorun oluştu". */
+private fun googleSignInMessage(failure: Exception): String =
+    when (failure) {
+        is GetCredentialCancellationException -> "Google girişi iptal edildi."
+        is NoCredentialException ->
+            "Bu cihazda kullanılabilir bir Google hesabı bulunamadı. Cihaza Google hesabı ekleyin " +
+                "(emülatörde Google Play'li bir görüntü kullanın) ve tekrar deneyin."
+        is GetCredentialException ->
+            if (uiLanguageSnapshot == "en") {
+                "Google sign-in could not be started. The package name (com.argent.android) and the app signing SHA-1 must be registered in the Android OAuth client, and the Web client ID must match the gateway. (${failure.type})"
+            } else {
+                "Google girişi başlatılamadı. Android OAuth istemcisinde paket adı (com.argent.android) ve " +
+                    "uygulama imzasının SHA-1 değeri kayıtlı olmalı; Web istemci kimliği de gateway ile aynı olmalı. " +
+                    "(${failure.type})"
+            }
+        else -> userMessage(failure)
+    }

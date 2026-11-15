@@ -58,6 +58,14 @@ suspend fun ArgentApi.login(
 
 suspend fun ArgentApi.me(): MeResponse = get("/api/v1/me")
 
+suspend fun ArgentApi.requestAccountDeletion(email: String) {
+    val response = client.post("$baseUrl/api/v1/auth/account-deletion/request") {
+        contentType(ContentType.Application.Json)
+        setBody(AccountEmailRequestDto(email))
+    }
+    if (!response.status.isSuccess()) fail(response.bodyAsText())
+}
+
 suspend fun ArgentApi.tenants(): List<TenantDto> = get("/api/v1/tenants")
 
 suspend fun ArgentApi.tenantMembers(): List<TenantMemberDto> = get("/api/v1/tenants/members")

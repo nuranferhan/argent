@@ -20,6 +20,17 @@ Bu kılavuz yerel internal-exchange kurulumu içindir. Emirler, bakiyeler ve fiy
 - Debug variant bu sandbox için yerel HTTP bağlantısına izin verir. Release variant cleartext traffic'i kapatır; remote gateway kullanmadan önce HTTPS yapılandırın. Debug APK imzalı dağıtım sürümü değildir.
 - Android özelliklerinin kabulü gerçek emulator/cihazda hâlâ yapılmalıdır: login ve invitation, kotasyon/order book güncellemeleri, emir/rejection/cancel, portfolio, workspace membership/role değişiklikleri ve market-maker kill/resume. Gerçek para kullanmayın; gateway internal matching ve simüle BIST fiyatları kullanır.
 
+## Simülasyon anahtarını kapatma (BIST / ABD)
+
+Anahtarlar ortam değişkenidir ve yeniden başlatma gerektirir (2 dakika):
+
+1. `.env` dosyasında `BIST_SIMULATION_ENABLED=false` ve/veya `US_SIMULATION_ENABLED=false` yazın.
+2. `docker compose up -d gateway` ile gateway'i yeniden oluşturun.
+3. `/health` yanıtının `UP` olduğunu doğrulayın.
+4. Uygulamada ilgili semboller "kullanılamıyor" göstermeli, uygulama bozulmamalı. Geri almak için değerleri `true` yapıp aynı adımları tekrarlayın.
+
+Not: Bu iki değişken `docker-compose.yml` içinde gateway ortamına zaten aktarılıyor.
+
 ## Durdurma
 
 Host gateway'i `start.ps1` çalıştıran pencerede Ctrl+C ile durdurun. App profile ile başlatılmış Compose servislerini `docker compose --profile app down`, temel stack ile başlatılanları `docker compose down` ile durdurun. Database volume'larını sildiği için `-v` eklemeyin.

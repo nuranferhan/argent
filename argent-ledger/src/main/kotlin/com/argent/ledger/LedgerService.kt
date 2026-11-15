@@ -95,6 +95,40 @@ class LedgerService(
     fun withdraw(userId: String, asset: String, amount: BigDecimal, idempotencyKey: String? = null): Balance =
         funding.withdraw(userId, asset, amount, idempotencyKey)
 
+    /** Audited all-or-nothing reset for a paper account. Open positions and held funds block reset. */
+    fun resetPaperAccount(userId: String, startingBalances: Map<String, BigDecimal>): Boolean = transaction(db) {
+        require(startingBalances.isNotEmpty() && startingBalances.values.all { it.signum() >= 0 })
+        val positions = Positions.selectAll().where { Positions.userId eq userId }.forUpdate().toList()
+        if (positions.any { it[Positions.quantity].signum() != 0 }) return@transaction false
+        val balances = Balances.selectAll().where { Balances.userId eq userId }.forUpdate().toList()
+        if (balances.any { it[Balances.held].signum() != 0 }) return@transaction false
+        val assets = (balances.map { it[Balances.asset] } + startingBalances.keys).toSet()
+        assets.forEach { asset ->
+            val current = lockBalance(userId, asset)
+            val before = current?.get(Balances.available) ?: BigDecimal.ZERO
+            val target = startingBalances[asset] ?: BigDecimal.ZERO
+            if (before.compareTo(target) != 0) {
+                if (current == null) {
+                    creditAvailable(userId, asset, target)
+                } else {
+                    writeBalance(current, target, BigDecimal.ZERO)
+                }
+                val delta = target - before
+                val txId = UUID.randomUUID().toString()
+                if (delta.signum() > 0) {
+                    journal(txId, "SYSTEM", asset, delta, BigDecimal.ZERO, "Paper account reset funding")
+                    journal(txId, userId, asset, BigDecimal.ZERO, delta, "Paper account reset balance")
+                } else {
+                    val debit = delta.abs()
+                    journal(txId, userId, asset, debit, BigDecimal.ZERO, "Paper account reset balance")
+                    journal(txId, "SYSTEM", asset, BigDecimal.ZERO, debit, "Paper account reset funding")
+                }
+                assertTxBalanced(txId)
+            }
+        }
+        true
+    }
+
     fun hold(userId: String, asset: String, amount: BigDecimal, orderId: String): Boolean {
         require(amount > BigDecimal.ZERO)
         repeat(4) { attempt ->
@@ -134,6 +168,20 @@ class LedgerService(
             }
         }
         return false
+    }
+
+    /** Reserve one worst-case amount for mutually exclusive order legs. */
+    fun holdGroup(userId: String, asset: String, amount: BigDecimal, groupId: String, orderIds: Collection<String>): Boolean {
+        require(orderIds.isNotEmpty() && orderIds.size <= 4)
+        val held = hold(userId, asset, amount, groupId)
+        if (!held) return false
+        try {
+            holdRelease.addAliases(groupId, orderIds)
+            return true
+        } catch (failure: Exception) {
+            releaseRemainingHold(groupId)
+            throw failure
+        }
     }
 
     private val holdRelease by lazy { LedgerHoldReleaseService(db, eventBus, ::releaseLocked) }
@@ -238,14 +286,16 @@ class LedgerService(
 
     private fun consumeHold(orderId: String, userId: String, asset: String, amount: BigDecimal) {
         require(amount > BigDecimal.ZERO) { "Settlement amount must be positive" }
-        val hold = OrderHolds.selectAll().where { OrderHolds.orderId eq orderId }.firstOrNull()
+        val canonicalId = OrderHoldAliases.selectAll().where { OrderHoldAliases.orderId eq orderId }
+            .firstOrNull()?.get(OrderHoldAliases.holdOrderId) ?: orderId
+        val hold = OrderHolds.selectAll().where { OrderHolds.orderId eq canonicalId }.firstOrNull()
             ?: throw IllegalStateException("Missing funds hold for order $orderId")
         if (hold[OrderHolds.userId] != userId || hold[OrderHolds.asset] != asset) {
             throw IllegalStateException("Funds hold does not match order $orderId owner/asset")
         }
         val left = hold[OrderHolds.remaining]
         if (left < amount) throw IllegalStateException("Hold remaining $left < $amount for $orderId")
-        OrderHolds.update({ OrderHolds.orderId eq orderId }) { it[remaining] = left - amount }
+        OrderHolds.update({ OrderHolds.orderId eq canonicalId }) { it[remaining] = left - amount }
         val current = lockBalance(userId, asset) ?: throw IllegalStateException("No balance for $userId $asset")
         if (current[Balances.held] < amount) {
             throw IllegalStateException("Insufficient held $asset for $userId")

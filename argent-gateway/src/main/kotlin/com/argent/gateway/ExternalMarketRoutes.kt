@@ -1,12 +1,10 @@
 package com.argent.gateway
 
 import com.argent.gateway.api.ErrorResponse
-import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.auth.authenticate
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 
@@ -24,21 +22,13 @@ internal fun io.ktor.server.routing.Route.registerExternalMarketRoutes(ctx: Gate
             }
             get("/api/v1/external-market/news") {
                 val category = call.request.queryParameters["category"] ?: "general"
+                val language = call.request.queryParameters["language"] ?: "en"
                 val news =
-                    runCatching { externalMarketData.news(category) }.getOrElse {
+                    runCatching { externalMarketData.news(category, language) }.getOrElse {
                         val status = if (it.message?.contains("yapılandırılmamış") == true) HttpStatusCode.ServiceUnavailable else HttpStatusCode.BadGateway
                         return@get call.respond(status, ErrorResponse(it.message ?: "Haber akışı alınamadı"))
                     }
                 call.respond(news)
-            }
-            get("/api/v1/external-market/news-image") {
-                val imageUrl =
-                    call.request.queryParameters["url"]
-                        ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("Haber görseli gerekli"))
-                val image =
-                    runCatching { externalMarketData.image(imageUrl) }.getOrNull()
-                        ?: return@get call.respond(HttpStatusCode.NotFound, ErrorResponse("Haber görseli alınamadı"))
-                call.respondBytes(image.bytes, io.ktor.http.ContentType.parse(image.contentType))
             }
         }
     }

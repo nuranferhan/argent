@@ -13,8 +13,8 @@ object StringsEn {
             UiTextKey.LIGHT to "Light",
             UiTextKey.TEXT_SIZE to "Text size %s%%",
             UiTextKey.MARKET_DATA to "Market data",
-            UiTextKey.FINNHUB_AUTO_REFRESH to
-                "Finnhub quotes and news refresh automatically while this screen is open.",
+            UiTextKey.MARKET_AUTO_REFRESH to
+                "Market quotes and official headlines refresh automatically while this screen is open.",
             UiTextKey.GENERAL_REFRESH to "General data refresh: %s sec",
             UiTextKey.ORDER_SAFETY to "Order safety",
             UiTextKey.AI_ORDER_CONFIRMATION to
@@ -25,7 +25,7 @@ object StringsEn {
             UiTextKey.MARKET_COVERAGE to "Market coverage",
             UiTextKey.MARKET_COVERAGE_DESCRIPTION to
                 "Crypto: Binance public feed. BIST and products without a provider key use paper " +
-                "simulation. The refresh interval helps control Finnhub quota usage.",
+                "simulation. The refresh interval controls update frequency.",
             UiTextKey.SECURE_SIGN_OUT to "SECURE SIGN OUT",
             UiTextKey.MINUTE_1 to "1 min",
             UiTextKey.MINUTES_5 to "5 min",

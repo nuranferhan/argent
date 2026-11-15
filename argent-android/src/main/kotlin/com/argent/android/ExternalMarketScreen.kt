@@ -1,12 +1,8 @@
 package com.argent.android
 
-import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,8 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,13 +44,25 @@ import com.argent.client.core.deletePriceAlert
 import com.argent.client.core.externalMarketStatus
 import com.argent.client.core.instruments
 import com.argent.client.core.marketNews
-import com.argent.client.core.marketNewsImage
 import com.argent.client.core.nasdaqQuote
 import com.argent.client.core.priceAlerts
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
+
+/** Process-wide cache so the section keeps its content (and height) when LazyColumn recycles it. */
+private object ExternalMarketCache {
+    var symbols by mutableStateOf(emptyList<String>())
+    var provider by mutableStateOf<ExternalMarketStatusDto?>(null)
+    var quotes by mutableStateOf(emptyMap<String, ExternalQuoteDto>())
+    var news by mutableStateOf(emptyList<MarketNewsDto>())
+    var newsLanguage by mutableStateOf("")
+    var alerts by mutableStateOf(emptyList<PriceAlertDto>())
+    var selected by mutableStateOf("AAPL")
+    var loadedOnce by mutableStateOf(false)
+}
 
 @Composable
 internal fun ExternalMarketSection(
@@ -69,32 +75,58 @@ internal fun ExternalMarketSection(
     val language = LocalUiLanguage.current
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    var symbols by remember { mutableStateOf(emptyList<String>()) }
-    var provider by remember { mutableStateOf<ExternalMarketStatusDto?>(null) }
-    var quotes by remember { mutableStateOf(emptyMap<String, ExternalQuoteDto>()) }
-    var news by remember { mutableStateOf(emptyList<MarketNewsDto>()) }
-    var alerts by remember { mutableStateOf(emptyList<PriceAlertDto>()) }
+    val cache = ExternalMarketCache
+    var symbols by cache::symbols
+    var provider by cache::provider
+    var quotes by cache::quotes
+    var alerts by cache::alerts
     var feedError by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf("AAPL") }
+    var selected by cache::selected
     var threshold by remember { mutableStateOf("") }
     var direction by remember { mutableStateOf("ABOVE") }
+    val news = if (cache.newsLanguage == language) cache.news else emptyList()
+    var newsLoading by remember { mutableStateOf(false) }
+    val showOriginal = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     val refresh: suspend () -> Unit = {
-        provider = runCatching { api.externalMarketStatus() }.getOrNull()
-        if (provider?.configured == true) {
-            symbols =
-                runCatching {
-                    api.instruments().filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol }
-                }.getOrDefault(symbols)
-            if (selected !in symbols) symbols.firstOrNull()?.let { selected = it }
-            val quoteResults = symbols.map { s -> runCatching { api.nasdaqQuote(s) } }
-            quotes = quoteResults.mapNotNull { it.getOrNull()?.let { q -> q.symbol to q } }.toMap()
-            feedError = quoteResults.firstNotNullOfOrNull { it.exceptionOrNull()?.message }
-            runCatching { api.marketNews() }
-                .onSuccess { news = it }
-                .onFailure { if (feedError == null) feedError = it.message }
+        kotlinx.coroutines.coroutineScope {
+            // Headlines are requested first and in parallel, so they no longer wait for every quote.
+            val newsJob = async {
+                newsLoading = cache.news.isEmpty() || cache.newsLanguage != language
+                runCatching { api.marketNews(language) }
+                    .onSuccess { cache.news = it; cache.newsLanguage = language }
+                    .onFailure { if (feedError == null) feedError = userMessage(it) }
+                newsLoading = false
+            }
+            provider = runCatching { api.externalMarketStatus() }.getOrNull() ?: provider
+            if (provider?.configured == true) {
+                symbols =
+                    runCatching {
+                        api.instruments().filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol }
+                    }.getOrDefault(symbols)
+                if (selected !in symbols) symbols.firstOrNull()?.let { selected = it }
+                val quoteResults = symbols.map { s -> async { runCatching { api.nasdaqQuote(s) } } }.awaitAll()
+                quotes = quoteResults.mapNotNull { it.getOrNull()?.let { q -> q.symbol to q } }.toMap().ifEmpty { quotes }
+                feedError = quoteResults.firstNotNullOfOrNull { it.exceptionOrNull()?.let { e -> userMessage(e) } }
+            }
+            if (!guestMode) alerts = runCatching { api.priceAlerts() }.getOrDefault(alerts)
+            newsJob.await()
+            cache.loadedOnce = true
         }
-        if (!guestMode) alerts = runCatching { api.priceAlerts() }.getOrDefault(alerts)
     }
+    // The gateway translates headlines in the background and may answer with the original text first. In either
+    // language keep asking for a short while until every visible headline that is in the wrong language carries
+    // a translation, instead of freezing on the untranslated text.
+    LaunchedEffect(language) {
+        repeat(6) {
+            delay(5_000)
+            if (cache.newsLanguage == language && cache.news.take(6).any { it.needsTranslationFor(language) }) {
+                runCatching { api.marketNews(language) }.onSuccess { cache.news = it; cache.newsLanguage = language }
+            }
+        }
+    }
+    // Headlines the gateway left untranslated are translated on the device (works without any server AI key).
+    val localTitles = rememberLocalHeadlineTitles(news.take(6), language)
+    val translationPending = headlinesPending(news.take(6), localTitles, language)
     LaunchedEffect(refreshSeconds) {
         while (true) {
             refresh()
@@ -108,29 +140,35 @@ internal fun ExternalMarketSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        "NASDAQ · HABER · FİYAT ALARMLARI",
+                        if (language == "en") "US EQUITIES · NEWS · PRICE ALERTS" else "ABD HİSSELERİ · HABERLER · FİYAT ALARMLARI",
                         color = Gold,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
+                        maxLines = 2,
                     )
                     Text(
                         if (provider?.configured == true) {
-                            "Finnhub · API anahtarı bağlı; erişim sağlayıcı hesabına bağlı"
+                            if (language == "en") "ARGENT simulated prices · official RSS headlines" else "ARGENT simülasyon fiyatları · resmî RSS haberleri"
                         } else {
-                            "Gerçek veri kaynağı yapılandırılmadı"
+                            if (language == "en") "Market data is unavailable" else "Piyasa verisi kullanılamıyor"
                         },
                         color = Muted,
                         fontSize = 10.sp,
                     )
                 }
-                Text("Otomatik · ${refreshSeconds / 60} dk", color = Muted, fontSize = 9.sp)
+                Text(
+                    if (language == "en") "Auto · ${refreshSeconds}s" else "Otomatik · ${refreshSeconds} sn",
+                    color = Muted,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
             if (provider?.configured != true) {
                 Text(
-                    "FINNHUB_API_KEY eklenince hesabınızın kapsamındaki gerçek Nasdaq referans fiyatları " +
-                        "ve haberler açılır. Burada örnek fiyat kullanılmaz.",
+                    if (language == "en") "US quotes are simulated and can be disabled by an administrator." else "ABD kotasyonları simüledir ve yönetici tarafından kapatılabilir.",
                     color = Muted,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
@@ -138,7 +176,7 @@ internal fun ExternalMarketSection(
             } else {
                 feedError?.let {
                     Text(
-                        "Gerçek veri alınamadı: $it",
+                        (if (language == "en") "Market data unavailable: " else "Piyasa verisi alınamadı: ") + it,
                         color = Red,
                         fontSize = 10.sp,
                         maxLines = 2,
@@ -162,14 +200,14 @@ internal fun ExternalMarketSection(
                             Column(Modifier.padding(8.dp)) {
                                 Text(
                                     q.symbol,
-                                    color = Color(0xFFE0E4E8),
+                                    color = AppText,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text("USD ${q.price}", color = Gold, fontSize = 11.sp)
                                 Text("${q.changePercent ?: "—"}%", color = Muted, fontSize = 9.sp)
                                 Text(
-                                    "Finnhub · ${java.text.SimpleDateFormat(
+                                    "${if (language == "en") "Simulated" else "Simüle"} · ${java.text.SimpleDateFormat(
                                         "HH:mm",
                                         Locale.getDefault(),
                                     ).format(java.util.Date(q.timestamp))}",
@@ -218,14 +256,14 @@ internal fun ExternalMarketSection(
                                     }.onFailure {
                                         onMessage(
                                             if (language == "en") {
-                                                "Could not create alert: ${it.message}"
+                                                "Could not create alert. ${userMessage(it, true)}"
                                             } else {
-                                                "Alarm kurulamadı: ${it.message}"
+                                                "Alarm kurulamadı. ${userMessage(it, false)}"
                                             },
                                         )
                                     }
                             }
-                        }) { Text("KUR") }
+                        }) { Text(if (language == "en") "CREATE" else "KUR") }
                     }
                 }
                 if (!guestMode) {
@@ -261,12 +299,32 @@ internal fun ExternalMarketSection(
                                         )
                                     }
                                 }
-                            }) { Text("Sil", color = Red, fontSize = 10.sp) }
+                            }) { Text(if (language == "en") "Delete" else "Sil", color = Red, fontSize = 10.sp) }
                         }
                     }
                 }
-                Text("PİYASA HABERLERİ", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                news.take(5).forEach { n ->
+                Text(if (language == "en") "MARKET NEWS" else "PİYASA HABERLERİ", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (translationPending && news.isNotEmpty()) {
+                    val failed = HeadlineTranslator.status == TranslationStatus.FAILED
+                    val downloading = HeadlineTranslator.status == TranslationStatus.DOWNLOADING
+                    Text(
+                        when {
+                            failed -> if (language == "en") "Translation model could not be downloaded. Check your internet connection; retrying…" else "Çeviri modeli indirilemedi. İnternet bağlantınızı kontrol edin; yeniden deneniyor…"
+                            downloading -> if (language == "en") "Downloading the translation model (first time only, ~30 MB)…" else "Çeviri modeli indiriliyor (yalnızca ilk seferde, ~30 MB)…"
+                            else -> if (language == "en") "Translating headlines…" else "Başlıklar Türkçeye çevriliyor…"
+                        },
+                        color = if (failed) Red else Muted,
+                        fontSize = 10.sp,
+                    )
+                }
+                if (news.isEmpty()) {
+                    Text(
+                        if (newsLoading) (if (language == "en") "Loading headlines…" else "Haberler yükleniyor…")
+                        else (if (language == "en") "No headlines available right now." else "Şu anda haber yok."),
+                        color = Muted, fontSize = 11.sp, modifier = Modifier.height(44.dp),
+                    )
+                }
+                news.take(6).forEach { n ->
                     Row(
                         Modifier.fillMaxWidth().clickable {
                             runCatching {
@@ -279,23 +337,46 @@ internal fun ExternalMarketSection(
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        NewsThumbnail(api, n.imageUrl, Modifier.width(88.dp).height(58.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Ink),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
                             Text(
-                                if (language == "en") n.headline else (n.translatedHeadline ?: n.headline),
-                                color = Color(0xFFE0E4E8),
+                                sourceMark(n.source),
+                                Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+                                color = Gold,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val translatedText = n.translatedHeadline ?: localTitles[n.id]
+                            val hasTranslation = translatedText != null
+                            val translated = hasTranslation && showOriginal[n.id] != true
+                            Text(
+                                if (translated) translatedText!! else n.headline,
+                                color = AppText,
                                 fontSize = 11.sp,
-                                maxLines = 2,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                "${n.source} · ${n.relatedSymbols.ifBlank { "Piyasa" }} · ${java.text.SimpleDateFormat(
+                                "${n.source} · ${java.text.SimpleDateFormat(
                                     "dd.MM HH:mm",
                                     Locale.getDefault(),
                                 ).format(java.util.Date(n.publishedAt))}",
                                 color = Muted,
                                 fontSize = 9.sp,
                             )
+                            if (hasTranslation) {
+                                TextButton(onClick = { showOriginal[n.id] = showOriginal[n.id] != true }) {
+                                    Text(
+                                        if (translated) (if (language == "en") "Translated · show original" else "Çeviri · orijinali göster")
+                                        else (if (language == "en") "Show translation" else "Çeviriyi göster"),
+                                        fontSize = 9.sp,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -304,37 +385,27 @@ internal fun ExternalMarketSection(
     }
 }
 
-@Composable
-private fun NewsThumbnail(
-    api: ArgentApi,
-    imageUrl: String?,
-    modifier: Modifier = Modifier,
-) {
-    var bitmap by remember(imageUrl) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(imageUrl) {
-        bitmap =
-            imageUrl?.let { url ->
-                val bytes = api.marketNewsImage(url)
-                withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    bytes?.let {
-                        runCatching {
-                            BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap()
-                        }.getOrNull()
-                    }
-                }
-            }
-    }
-    val currentBitmap = bitmap
-    if (currentBitmap != null) {
-        Image(
-            currentBitmap,
-            contentDescription = "Haber görseli",
-            modifier = modifier,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        )
-    } else {
-        Box(modifier.background(Panel, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
-            Text("ARGENT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        }
-    }
+private fun sourceMark(source: String): String = when {
+    source.contains("SEC", ignoreCase = true) -> "SEC"
+    source.contains("Federal", ignoreCase = true) -> "FED"
+    source.contains("European", ignoreCase = true) -> "ECB"
+    source.contains("Türkiye", ignoreCase = true) -> "TCMB"
+    else -> source.take(4).uppercase()
+}
+
+/** True when a headline is written in a language other than [language] and the gateway has not translated it yet. */
+internal fun MarketNewsDto.needsTranslationFor(language: String): Boolean {
+    if (translatedHeadline != null) return false
+    val turkish = looksTurkishText(headline)
+    return if (language == "en") turkish else !turkish
+}
+
+/** The headline in the app language: the gateway's translation when there is one, otherwise the original. */
+internal fun MarketNewsDto.localizedHeadline(): String = translatedHeadline?.takeIf { it.isNotBlank() } ?: headline
+
+private val TurkishHintWords = setOf("ve", "bir", "için", "ile", "faiz", "karar", "piyasa", "piyasaları", "enflasyon", "kurul", "açıkladı", "bankası", "merkez", "oranı", "yıl", "ay", "dolar", "borsa", "kurumu", "duyuru")
+
+internal fun looksTurkishText(text: String): Boolean {
+    if (text.any { it in "çğıöşüÇĞİÖŞÜ" }) return true
+    return text.lowercase().split(Regex("[^a-zçğıöşü]+")).count { it in TurkishHintWords } >= 2
 }

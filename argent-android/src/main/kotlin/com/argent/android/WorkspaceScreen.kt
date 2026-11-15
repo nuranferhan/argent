@@ -1,7 +1,10 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.argent.android
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,7 +100,7 @@ internal fun WorkspacePage(
                             runCatching {
                                 api.switchTenant(tenant.tenantId)
                                 onMeChanged(api.me())
-                            }.onFailure { onMessage("Geçiş başarısız: ${it.message}") }
+                            }.onFailure { onMessage("Geçiş başarısız. ${userMessage(it)}") }
                         }
                     }) { Text("GEÇ") }
                 }
@@ -127,7 +130,7 @@ internal fun WorkspacePage(
                                             api.updateTenantMemberRole(member.userId, role)
                                             members = api.tenantMembers()
                                             onMessage("Üye rolü $role olarak güncellendi")
-                                        }.onFailure { onMessage("Rol güncellenemedi: ${it.message}") }
+                                        }.onFailure { onMessage("Rol güncellenemedi. ${userMessage(it)}") }
                                     }
                                 }) { Text("ROLÜ DEĞİŞTİR") }
                                 TextButton(onClick = {
@@ -136,7 +139,7 @@ internal fun WorkspacePage(
                                             api.removeTenantMember(member.userId)
                                             members = api.tenantMembers()
                                             onMessage("Üyelik iptal edildi")
-                                        }.onFailure { onMessage("Üyelik iptal edilemedi: ${it.message}") }
+                                        }.onFailure { onMessage("Üyelik iptal edilemedi. ${userMessage(it)}") }
                                     }
                                 }) { Text("ÜYELİĞİ İPTAL ET", color = Red) }
                             }
@@ -146,7 +149,7 @@ internal fun WorkspacePage(
             }
             item { Field("Davet e-postası", email, { email = it }, KeyboardType.Email) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Choice("TRADER", inviteRole == "TRADER") { inviteRole = "TRADER" }
                     Choice("VIEWER", inviteRole == "VIEWER") { inviteRole = "VIEWER" }
                     if (me.tenantRole == "OWNER") Choice("ADMIN", inviteRole == "ADMIN") { inviteRole = "ADMIN" }
@@ -155,7 +158,7 @@ internal fun WorkspacePage(
                             runCatching {
                                 api.inviteTenantMember(email, inviteRole).also { inviteResult = it.token }
                                 onMessage("Davet oluşturuldu")
-                            }.onFailure { onMessage("Davet hatası: ${it.message}") }
+                            }.onFailure { onMessage("Davet hatası. ${userMessage(it)}") }
                         }
                     }) { Text("DAVET") }
                 }
@@ -182,7 +185,7 @@ internal fun WorkspacePage(
                 )
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = makerEnabled != false, onClick = {
                         scope.launch {
                             runCatching {
@@ -190,7 +193,7 @@ internal fun WorkspacePage(
                                 makerEnabled = false
                                 onMessage("Market maker kill switch etkin")
                             }.onFailure {
-                                onMessage("Kill switch hatası: ${it.message}")
+                                onMessage("Kill switch hatası. ${userMessage(it)}")
                             }
                         }
                     }, colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("KILL SWITCH") }
@@ -200,7 +203,7 @@ internal fun WorkspacePage(
                                 api.resumeMarketMaker()
                                 makerEnabled = true
                                 onMessage("Market maker yeniden başlatıldı")
-                            }.onFailure { onMessage("Başlatma hatası: ${it.message}") }
+                            }.onFailure { onMessage("Başlatma hatası. ${userMessage(it)}") }
                         }
                     }) { Text("YENİDEN BAŞLAT") }
                 }
@@ -214,7 +217,7 @@ internal fun WorkspacePage(
                         api.acceptTenantInvitation(inviteCode)
                         onMeChanged(api.me())
                         onMessage("Davet kabul edildi")
-                    }.onFailure { onMessage("Davet kabul hatası: ${it.message}") }
+                    }.onFailure { onMessage("Davet kabul hatası. ${userMessage(it)}") }
                 }
             }) { Text("DAVETİ KABUL ET") }
         }
@@ -231,7 +234,7 @@ internal fun WorkspacePage(
                     runCatching {
                         api.closeWorkspace()
                         onLogout()
-                    }.onFailure { onMessage("Kapatma hatası: ${it.message}") }
+                    }.onFailure { onMessage("Kapatma hatası. ${userMessage(it)}") }
                 }
             }) {
                 Text("KAPAT", color = Red)

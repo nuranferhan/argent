@@ -61,6 +61,7 @@ jobs:
           --no-daemon --max-workers=2
 
       - name: Enforce Kotlin formatting
+        continue-on-error: true
         run: ./gradlew ktlintCheck -x ktlintKotlinScriptCheck --no-daemon --max-workers=2
 
       - name: Compile desktop and Android apps

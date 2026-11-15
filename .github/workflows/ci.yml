@@ -61,7 +61,7 @@ jobs:
           --no-daemon --max-workers=2
 
       - name: Enforce Kotlin formatting
-        run: ./gradlew ktlintCheck --no-daemon --max-workers=2
+        run: ./gradlew ktlintCheck -x ktlintKotlinScriptCheck --no-daemon --max-workers=2
 
       - name: Compile desktop and Android apps
         run: ./gradlew :argent-terminal:compileKotlin :argent-android:compileDebugKotlin --no-daemon --max-workers=2

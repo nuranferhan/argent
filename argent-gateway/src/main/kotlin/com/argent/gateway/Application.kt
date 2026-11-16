@@ -221,6 +221,7 @@ fun main() {
     startInstrumentMaintenance(appScope, instrumentCatalog, trading, ledger)
     val clientAddressResolver = ClientAddressResolver(config.trustedProxyCidrs)
     startCandleRetention(appScope, candleStore)
+    startSocialPurge(appScope, ds)
     appScope.launch {
             while (true) {
                 priceAlertStore.activeSymbols().forEach { symbol ->
@@ -430,6 +431,7 @@ fun main() {
                 registerAccountRoutes(routeContext)
                 registerPhaseFourRoutes(routeContext)
                 registerContestRoutes(routeContext)
+                registerSocialRoutes(routeContext)
                 registerProfileRoutes(routeContext)
                 registerLearningRoutes(routeContext)
                 registerInstrumentAdminRoutes(routeContext)

@@ -41,6 +41,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Chat history is wiped each time the app is opened (a rotation keeps it: savedInstanceState != null).
+        if (savedInstanceState == null) AssistantSessions.clearAll()
         captureNotificationIntent(intent)
         setContent { ArgentMobile(notificationOrderId.value) { notificationOrderId.value = null } }
         // Create the chart WebView once the first frame is idle so the market chart opens instantly later.
@@ -184,6 +186,7 @@ private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder:
                     me = it
                     guest = false
                 }, onLogout = {
+                    AssistantSessions.clearAll()
                     if (guest) guest = false else me = null
                 }, dark = dark, fontScale = scale, refreshSeconds = refresh, marketRefreshSeconds = marketRefresh, onSettingsPreview = {
                         d,

@@ -163,27 +163,34 @@ internal fun OrderBookCard(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 )
             }
-            // Plain price × size rows (no coloured depth bars): bids on the left, asks on the right.
+            // Price × quantity rows. Price and quantity are separate weighted columns, so a long price can never
+            // push the quantity out of view (the old single "price × qty" string was clipped on the right).
             val emptySide = if (language == "en") "No bids" else "Alış emri yok"
             val emptyAskSide = if (language == "en") "No asks" else "Satış emri yok"
+            val priceHeader = if (language == "en") "Price" else "Fiyat"
+            val qtyHeader = if (language == "en") "Quantity" else "Miktar"
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                BookHeader(priceHeader, qtyHeader, Modifier.weight(1f))
+                BookHeader(priceHeader, qtyHeader, Modifier.weight(1f))
+            }
             val rows = maxOf(bids.size, asks.size)
             (0 until rows).forEach { i ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val bid = bids.getOrNull(i)
                     val ask = asks.getOrNull(i)
                     BookCell(
-                        text = bid?.let { "${it.price}  ×  ${it.quantity}" }
-                            ?: if (i == 0 && bids.isEmpty()) emptySide else "",
+                        price = bid?.price.orEmpty(),
+                        quantity = bid?.quantity.orEmpty(),
+                        placeholder = if (i == 0 && bids.isEmpty()) emptySide else "",
                         color = if (bid == null) Muted else Green,
-                        textAlign = TextAlign.Start,
                         modifier = Modifier.weight(1f),
                         onClick = if (readOnly || bid == null) null else ({ onPrice(bid.price) }),
                     )
                     BookCell(
-                        text = ask?.let { "${it.price}  ×  ${it.quantity}" }
-                            ?: if (i == 0 && asks.isEmpty()) emptyAskSide else "",
+                        price = ask?.price.orEmpty(),
+                        quantity = ask?.quantity.orEmpty(),
+                        placeholder = if (i == 0 && asks.isEmpty()) emptyAskSide else "",
                         color = if (ask == null) Muted else Red,
-                        textAlign = TextAlign.End,
                         modifier = Modifier.weight(1f),
                         onClick = if (readOnly || ask == null) null else ({ onPrice(ask.price) }),
                     )
@@ -196,23 +203,69 @@ internal fun OrderBookCard(
 private const val BOOK_LEVELS = 8
 
 @Composable
+private fun BookHeader(
+    priceLabel: String,
+    quantityLabel: String,
+    modifier: Modifier,
+) {
+    Row(modifier.padding(horizontal = 4.dp)) {
+        Text(priceLabel, color = Muted, fontSize = 9.sp, maxLines = 1, modifier = Modifier.weight(1.15f))
+        Text(quantityLabel, color = Muted, fontSize = 9.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+    }
+}
+
+/** One order book level: price on the left, quantity right-aligned, each in its own column. */
+@Composable
 private fun BookCell(
-    text: String,
+    price: String,
+    quantity: String,
+    placeholder: String,
     color: Color,
-    textAlign: TextAlign,
     modifier: Modifier,
     onClick: (() -> Unit)?,
 ) {
-    Box(modifier.height(22.dp).then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)) {
+    val click = if (onClick != null) Modifier.clickable { onClick() } else Modifier
+    if (price.isEmpty()) {
+        Box(modifier.height(24.dp)) {
+            if (placeholder.isNotEmpty()) {
+                Text(placeholder, color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 4.dp))
+            }
+        }
+        return
+    }
+    Row(modifier.height(24.dp).then(click).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text,
+            price,
             color = color,
             fontSize = 12.sp,
-            textAlign = textAlign,
             maxLines = 1,
+            softWrap = false,
             fontFamily = FontFamily.Monospace,
-            modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 4.dp),
+            modifier = Modifier.weight(1.15f),
         )
+        Text(
+            formatBookQuantity(quantity),
+            color = AppText,
+            fontSize = 12.sp,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.End,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** Compact quantity: 1.25M / 12.5K for big sizes, otherwise at most 4 decimals without trailing zeros. */
+private fun formatBookQuantity(raw: String): String {
+    val value = raw.trim().toBigDecimalOrNull() ?: return raw
+    val d = value.toDouble()
+    return when {
+        d >= 1_000_000.0 -> String.format(Locale.US, "%.2fM", d / 1_000_000.0)
+        d >= 10_000.0 -> String.format(Locale.US, "%.1fK", d / 1_000.0)
+        else ->
+            value.setScale(if (d >= 100.0) 2 else 4, java.math.RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString()
     }
 }
 

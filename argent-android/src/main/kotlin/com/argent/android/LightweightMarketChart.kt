@@ -43,10 +43,10 @@ internal data class ChartTrade(val t: Long, val qty: Double)
 internal object ChartCache {
     private val map = java.util.concurrent.ConcurrentHashMap<String, List<ChartTick>>()
 
-    fun get(symbol: String): List<ChartTick> = map[symbol].orEmpty()
+    fun get(symbol: String): List<ChartTick> = map[symbol].orEmpty().withoutOutliers()
 
     fun put(symbol: String, ticks: List<ChartTick>) {
-        if (ticks.size >= 2) map[symbol] = ticks.takeLast(600)
+        if (ticks.size >= 2) map[symbol] = ticks.takeLast(600).withoutOutliers()
     }
 }
 
@@ -60,7 +60,7 @@ internal fun MutableList<ChartTick>.addLive(tick: ChartTick, max: Int) {
 
 /** Merges server history in front of live observations in one atomic update (one recomposition, no empty flash). */
 internal fun SnapshotStateList<ChartTick>.mergeHistory(history: List<ChartTick>, max: Int) {
-    val merged = (history + toList()).sortedBy { it.t }.distinctBy { it.t }.takeLast(max)
+    val merged = (history + toList()).sortedBy { it.t }.distinctBy { it.t }.takeLast(max).withoutOutliers()
     Snapshot.withMutableSnapshot {
         clear()
         addAll(merged)
@@ -236,7 +236,7 @@ internal fun LightweightMarketChart(
     var failed by remember { mutableStateOf(false) }
     if (failed) {
         Box(modifier) {
-            NativeMarketChart(ticks.map { it.p }.let { if (it.size == 1) listOf(it[0], it[0]) else it }, Modifier.fillMaxSize())
+            NativeMarketChart(ticks.withoutOutliers().map { it.p }.let { if (it.size == 1) listOf(it[0], it[0]) else it }, Modifier.fillMaxSize())
         }
         return
     }
@@ -257,12 +257,12 @@ internal fun LightweightMarketChart(
     LaunchedEffect(chart, compact, language) { chart.run("window.argentSetMode(${compact},'${language}')") }
 
     // Declared before the trade effect on purpose: the reset must run before the new symbol's trades are pushed.
-    LaunchedEffect(chart, symbol) {
+    LaunchedEffect(chart, symbol, ticks) {
         chart.run("window.argentReset()")
         var lastSent = Long.MIN_VALUE
         var firstSent = Long.MAX_VALUE
         snapshotFlow { ticks.size to ticks.lastOrNull()?.t }.collect {
-            val snap = ticks.toList()
+            val snap = ticks.toList().withoutOutliers()
             if (snap.size < 2) return@collect
             val full = lastSent == Long.MIN_VALUE || snap.first().t < firstSent || snap.last().t < lastSent
             if (full) {
@@ -297,7 +297,7 @@ internal fun LightweightMarketChart(
     }
     Box(modifier) {
         // Instant, dependency-free chart: visible as soon as two observations exist.
-        NativeMarketChart(ticks.map { it.p }.let { if (it.size == 1) listOf(it[0], it[0]) else it }, Modifier.fillMaxSize())
+        NativeMarketChart(ticks.withoutOutliers().map { it.p }.let { if (it.size == 1) listOf(it[0], it[0]) else it }, Modifier.fillMaxSize())
         // The interactive candle chart fades in over it once it has drawn its first frame.
         AndroidView(
             modifier = Modifier.fillMaxSize().alpha(if (webReady) 1f else 0f),

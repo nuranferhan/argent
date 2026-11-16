@@ -53,6 +53,7 @@ import com.argent.client.core.orders
 import com.argent.client.core.simulateDca
 import com.argent.client.core.technicalAnalysis
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 internal data class BacktestResult(
@@ -152,8 +153,9 @@ internal fun AnalysisPage(
         analysisFailed = false
         chartPoints.clear()
         while (true) {
-            runCatching { api.history(symbol).takeLast(300).mapNotNull { it.price.toFloatOrNull() } }
-                .onSuccess { chartPoints.clear(); chartPoints.addAll(it) }
+            val requested = symbol
+            runCatching { api.history(requested).filter { it.symbol.isBlank() || it.symbol == requested }.takeLast(300).mapNotNull { it.price.toFloatOrNull() } }
+                .onSuccess { points -> if (isActive && requested == symbol) { chartPoints.clear(); chartPoints.addAll(points) } }
             runCatching { api.technicalAnalysis(symbol) }
                 .onSuccess { analysis = it; analysisFailed = false }
                 .onFailure { analysisFailed = true }

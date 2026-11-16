@@ -183,13 +183,11 @@ internal fun TradePage(
                         Text(if (language == "en") "Simulation · session data" else "Simülasyon · oturum verisi", color = Muted, fontSize = 9.sp)
                     }
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { chartExpanded = !chartExpanded }, contentPadding = PaddingValues(0.dp)) {
+                    // The expanded chart opens full screen (light and dark theme aware); closing it returns to this
+                    // collapsed chart, which stays in place underneath.
+                    TextButton(onClick = { chartExpanded = true }, contentPadding = PaddingValues(0.dp)) {
                         Text(
-                            if (language == "en") {
-                                if (chartExpanded) "Hide detailed chart" else "Expand chart"
-                            } else {
-                                if (chartExpanded) "Grafiği daralt" else "Grafiği genişlet"
-                            },
+                            if (language == "en") "Expand chart" else "Grafiği genişlet",
                             color = Gold,
                             fontSize = 10.sp,
                         )
@@ -203,10 +201,19 @@ internal fun TradePage(
                         symbol,
                         prices,
                         chartTrades,
-                        Modifier.fillMaxWidth().height(if (chartExpanded) 300.dp else 190.dp),
+                        Modifier.fillMaxWidth().height(190.dp).clickable { chartExpanded = true },
                         analysis = analysis,
-                        compact = !chartExpanded,
+                        compact = true,
                     )
+                    if (chartExpanded) {
+                        FullScreenChartDialog(
+                            symbol = symbol,
+                            ticks = prices,
+                            trades = chartTrades,
+                            analysis = analysis,
+                            onClose = { chartExpanded = false },
+                        )
+                    }
                 }
             }
         }

@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -60,9 +61,24 @@ internal sealed interface AssistantBlock {
     data class Table(val headers: List<String>, val rows: List<List<String>>) : AssistantBlock
 }
 
+/**
+ * In-memory chat history, one conversation per signed-in user. It survives page changes inside the app but is never
+ * written to disk, and it is wiped every time the app is opened ([MainActivity.onCreate]) and on sign-out.
+ */
+internal object AssistantSessions {
+    private val byUser = HashMap<String, AssistantViewModel>()
+
+    fun forUser(userId: String): AssistantViewModel = byUser.getOrPut(userId) { AssistantViewModel() }
+
+    fun clearAll() {
+        byUser.clear()
+    }
+}
+
 @Composable
 internal fun AssistantScreen(
     api: ArgentApi,
+    userId: String,
     symbol: String,
     draftSide: String,
     draftType: String,
@@ -71,9 +87,9 @@ internal fun AssistantScreen(
 ) {
     val language = LocalUiLanguage.current
     val scope = rememberCoroutineScope()
-    val viewModel = remember { AssistantViewModel() }
+    val viewModel = remember(userId) { AssistantSessions.forUser(userId) }
     val messages = viewModel.messages
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = messages.lastIndex.coerceAtLeast(0))
     var prompt by remember { viewModel.prompt }
     var enabled by remember { viewModel.enabled }
     var busy by remember { viewModel.busy }
@@ -87,12 +103,23 @@ internal fun AssistantScreen(
     LaunchedEffect(Unit) {
         AssistantHandoff.prompt?.takeIf { it.isNotBlank() }?.let { prompt = it; AssistantHandoff.prompt = null }
     }
+    DisposableEffect(viewModel) {
+        // A request that was cancelled by leaving the page must not leave the saved conversation stuck on "busy",
+        // and a typed account password must never stay in memory after the page is closed.
+        busy = false
+        onDispose {
+            orderConfirmPassword = ""
+            confirmOrderDraft = false
+        }
+    }
     LaunchedEffect(Unit) {
         runCatching { enabled = api.assistantStatus().enabled }
         runCatching { quota = api.assistantQuota() }
     }
-    LaunchedEffect(messages.size, busy) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(0)
+    // The newest message is brought to the top of the list, so a long answer is read from its first line and the
+    // whole history can be scrolled up and down freely.
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
     Column(
         Modifier.fillMaxSize().background(Ink).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -197,9 +224,9 @@ internal fun AssistantScreen(
                 text = {
                     Text(
                         if (language == "en") {
-                            "Before chat, your question and the minimum account, order and market context needed to answer it are sent to ARGENT's configured AI provider (Groq by default). Your name, email and account ID are not sent.\n\nCredits: 5 welcome credits + 1 per UTC day."
+                            "Before chat, your question and the minimum account, order and market context needed to answer it are sent to ARGENT's configured AI provider. Your name, email and account ID are not sent.\n\nCredits: 5 welcome credits + 1 per UTC day."
                         } else {
-                            "Sohbet öncesinde sorunuz ve yanıt için gereken asgari hesap, emir ve piyasa bağlamı ARGENT'in yapılandırılmış AI sağlayıcısına (varsayılan Groq) gönderilir. Adınız, e-postanız ve hesap kimliğiniz gönderilmez.\n\nKredi: 5 başlangıç + UTC gününde 1."
+                            "Sohbet öncesinde sorunuz ve yanıt için gereken asgari hesap, emir ve piyasa bağlamı ARGENT'in yapılandırılmış AI sağlayıcısına gönderilir. Adınız, e-postanız ve hesap kimliğiniz gönderilmez.\n\nKredi: 5 başlangıç + UTC gününde 1."
                         },
                     )
                 },
@@ -234,11 +261,13 @@ internal fun AssistantScreen(
         } else {
             LazyColumn(
                 state = listState,
-                reverseLayout = true,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 4.dp),
             ) {
+                items(messages.size) { index ->
+                    AssistantMessageBubble(messages[index])
+                }
                 if (busy) {
                     item {
                         Text(
@@ -248,9 +277,6 @@ internal fun AssistantScreen(
                             modifier = Modifier.padding(start = 8.dp, top = 4.dp),
                         )
                     }
-                }
-                items(messages.size) { index ->
-                    AssistantMessageBubble(messages[messages.lastIndex - index])
                 }
             }
         }

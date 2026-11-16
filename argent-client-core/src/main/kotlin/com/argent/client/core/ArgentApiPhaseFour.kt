@@ -65,7 +65,7 @@ import kotlinx.serialization.Serializable
     val profitableShare: String = "0",
     val winner: String? = null,
 )
-@Serializable data class ContestEntryDto(val rank: Int, val participant: String, val returnPercent: String, val joinedAt: Long, val isMe: Boolean = false, val level: Int = 1, val league: String = "Bronze", val badges: List<String> = emptyList())
+@Serializable data class ContestEntryDto(val rank: Int, val participant: String, val returnPercent: String, val joinedAt: Long, val isMe: Boolean = false, val level: Int = 1, val league: String = "Bronze", val badges: List<String> = emptyList(), val userId: String = "")
 @Serializable data class ContestLeaderboardDto(val contest: ContestDto, val scoring: String, val entries: List<ContestEntryDto>, val finalized: Boolean = false, val stats: ContestStatsDto? = null, val updatedAt: Long = 0)
 @Serializable data class NotificationPreferencesDto(
     val orderUpdates: Boolean = false,

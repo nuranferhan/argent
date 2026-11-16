@@ -1,6 +1,7 @@
 package com.argent.android
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import com.argent.client.core.ContestDto
 import com.argent.client.core.ContestEntryDto
 import com.argent.client.core.ContestLeaderboardDto
 import com.argent.client.core.contestLeaderboard
+import com.argent.client.core.contestReports
 import com.argent.client.core.contests
 import com.argent.client.core.createContest
 import com.argent.client.core.deleteContest
@@ -54,9 +56,10 @@ import com.argent.client.core.joinContest
 import com.argent.client.core.joinContestWithCode
 import com.argent.client.core.joinPrivateContest
 import com.argent.client.core.me
+import com.argent.client.core.socialReports
 import kotlinx.coroutines.launch
 
-private enum class CommunityTab { CONTESTS, LEADERBOARD }
+private enum class CommunityTab { SOCIAL, CONTESTS, LEADERBOARD, REPORTS }
 
 private enum class ContestFilter { ALL, SOON, LIVE, ENDED }
 
@@ -79,7 +82,7 @@ private fun defaultContestId(contests: List<ContestDto>, now: Long): String? =
 internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
     val en = LocalUiLanguage.current == "en"
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf(CommunityTab.CONTESTS) }
+    var tab by remember { mutableStateOf(CommunityTab.SOCIAL) }
     var contests by remember { mutableStateOf(emptyList<ContestDto>()) }
     var loading by remember { mutableStateOf(true) }
     var inviteCode by remember { mutableStateOf("") }
@@ -91,6 +94,8 @@ internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
     var showCreate by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(ContestFilter.ALL) }
     var reportTarget by remember { mutableStateOf<ContestDto?>(null) }
+    var profileUserId by remember { mutableStateOf<String?>(null) }
+    var openReports by remember { mutableStateOf(0) }
     val context = androidx.compose.ui.platform.LocalContext.current
     fun share(text: String) {
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }
@@ -114,6 +119,15 @@ internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
             now = System.currentTimeMillis()
         }
     }
+    // Admins see how many user reports are waiting on the "Reports" tab; the count is refreshed every minute.
+    LaunchedEffect(isAdmin) {
+        while (isAdmin) {
+            val social = runCatching { api.socialReports().count { it.status == "OPEN" } }.getOrNull()
+            val contest = runCatching { api.contestReports().count { it.status == "OPEN" } }.getOrNull()
+            if (social != null) openReports = social + (contest ?: 0)
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
     LaunchedEffect(selectedContestId, tab) {
         val id = selectedContestId
         if (tab == CommunityTab.LEADERBOARD && id != null) {
@@ -134,10 +148,19 @@ internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Ink) {
+                Tab(selected = tab == CommunityTab.SOCIAL, onClick = { tab = CommunityTab.SOCIAL }, text = { Text(if (en) ARGENT_SOCIAL_TITLE_EN else ARGENT_SOCIAL_TITLE, fontSize = 12.sp) })
                 Tab(selected = tab == CommunityTab.CONTESTS, onClick = { tab = CommunityTab.CONTESTS }, text = { Text(if (en) "Contests" else "Yarışmalar", fontSize = 12.sp) })
                 Tab(selected = tab == CommunityTab.LEADERBOARD, onClick = { tab = CommunityTab.LEADERBOARD }, text = { Text(if (en) "Leaderboard" else "Sıralama", fontSize = 12.sp) })
+                if (isAdmin) {
+                    Tab(
+                        selected = tab == CommunityTab.REPORTS,
+                        onClick = { tab = CommunityTab.REPORTS },
+                        text = { Text((if (en) "Reports" else "Şikayetler") + if (openReports > 0) " ($openReports)" else "", fontSize = 12.sp, color = if (openReports > 0) Gold else Muted) },
+                    )
+                }
             }
             when (tab) {
+                CommunityTab.SOCIAL -> ArgentAiFeed(api, isAdmin, onMessage, onOpenProfile = { profileUserId = it })
                 CommunityTab.CONTESTS ->
                     LazyColumn(
                         Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -221,7 +244,9 @@ internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
                             )
                         }
                     }
-                CommunityTab.LEADERBOARD -> LeaderboardTab(contests, selectedContestId, { selectedContestId = it }, board, boardLoading, en, now, onShare = { share(it) })
+                CommunityTab.LEADERBOARD -> LeaderboardTab(contests, selectedContestId, { selectedContestId = it }, board, boardLoading, en, now, onShare = { share(it) }, onOpenProfile = { profileUserId = it })
+                CommunityTab.REPORTS ->
+                    if (isAdmin) CommunityReportsTab(api, onMessage, onOpenProfile = { profileUserId = it }, onOpenCount = { openReports = it }) else Unit
             }
         }
         if (isAdmin && tab == CommunityTab.CONTESTS) {
@@ -238,6 +263,9 @@ internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
             scope.launch { runCatching { reload() } }
             selectedContestId = created.id
         }, onMessage = onMessage)
+    }
+    profileUserId?.let { id ->
+        UserProfileSheet(api, id, onDismiss = { profileUserId = null }, onMessage = onMessage)
     }
     reportTarget?.let { target ->
         var reason by remember(target.id) { mutableStateOf("") }
@@ -349,6 +377,7 @@ private fun LeaderboardTab(
     en: Boolean,
     now: Long,
     onShare: (String) -> Unit = {},
+    onOpenProfile: (String) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
         if (contests.isEmpty()) {
@@ -411,12 +440,12 @@ private fun LeaderboardTab(
                 EmptyState(if (en) "No ranked entrants yet" else "Henüz sıralanan katılımcı yok", if (en) "Entries appear once players join and the contest starts." else "Oyuncular katıldıkça ve yarışma başladıkça sıralama burada görünür.")
             }
             val maxAbs = entries.maxOfOrNull { kotlin.math.abs(it.returnPercent.toDoubleOrNull() ?: 0.0) }?.coerceAtLeast(1e-9) ?: 1.0
-            items(entries, key = { it.rank }) { entry -> LeaderboardRow(entry, maxAbs, en) }
+            items(entries, key = { it.rank }) { entry -> LeaderboardRow(entry, maxAbs, en, onOpenProfile) }
         }
         if (me != null) {
             Surface(color = Panel, tonalElevation = 4.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    LeaderboardRow(me, entries.maxOf { kotlin.math.abs(it.returnPercent.toDoubleOrNull() ?: 0.0) }.coerceAtLeast(1e-9), en)
+                    LeaderboardRow(me, entries.maxOf { kotlin.math.abs(it.returnPercent.toDoubleOrNull() ?: 0.0) }.coerceAtLeast(1e-9), en, onOpenProfile)
                 }
             }
         }
@@ -424,7 +453,7 @@ private fun LeaderboardTab(
 }
 
 @Composable
-private fun LeaderboardRow(entry: ContestEntryDto, maxAbs: Double, en: Boolean) {
+private fun LeaderboardRow(entry: ContestEntryDto, maxAbs: Double, en: Boolean, onOpenProfile: (String) -> Unit = {}) {
     val value = entry.returnPercent.toDoubleOrNull()
     val medal =
         when (entry.rank) {
@@ -434,6 +463,7 @@ private fun LeaderboardRow(entry: ContestEntryDto, maxAbs: Double, en: Boolean) 
             else -> null
         }
     Card(
+        modifier = if (entry.userId.isNotBlank()) Modifier.clickable { onOpenProfile(entry.userId) } else Modifier,
         colors = CardDefaults.cardColors(containerColor = if (entry.isMe) Gold.copy(alpha = .16f) else Panel),
         shape = RoundedCornerShape(14.dp),
     ) {

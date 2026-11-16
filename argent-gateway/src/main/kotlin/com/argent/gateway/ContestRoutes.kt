@@ -320,6 +320,19 @@ internal fun Route.registerContestRoutes(ctx: GatewayRouteContext) {
             call.respond(rows)
         }
 
+        delete("/api/v1/admin/community/reports/{id}") {
+            val p = call.requireArgentPrincipal()
+            if (p.role != "ADMIN") return@delete call.respond(HttpStatusCode.Forbidden, ErrorResponse("Administrator access required."))
+            val id = call.parameters["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                ?: return@delete call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid report id."))
+            val removed =
+                ctx.dataSource.connection.use { c ->
+                    c.prepareStatement("DELETE FROM contest_reports WHERE id=?::uuid").use { s -> s.setString(1, id.toString()); s.executeUpdate() }
+                }
+            if (removed == 0) return@delete call.respond(HttpStatusCode.NotFound, ErrorResponse("Report not found."))
+            call.respond(mapOf("deleted" to true))
+        }
+
         get("/api/v1/community/contests/{id}/leaderboard") {
             val p = call.requireArgentPrincipal()
             val id = call.parameters["id"]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
@@ -346,6 +359,7 @@ internal fun Route.registerContestRoutes(ctx: GatewayRouteContext) {
                         level = level,
                         league = league,
                         badges = icons,
+                        userId = item.userId,
                     )
                 }
             val dto = contest.toDto(ctx.participantCount(contest.id), joined, now, showCode = p.role == "ADMIN")

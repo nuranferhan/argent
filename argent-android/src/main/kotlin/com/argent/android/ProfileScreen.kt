@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.sp
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.BadgeDto
 import com.argent.client.core.ProfileDto
+import com.argent.client.core.SocialProfileDto
 import com.argent.client.core.profile
+import com.argent.client.core.socialProfile
 
 internal fun leagueColor(league: String): Color = when (league) {
     "Silver" -> Color(0xFFB8C2CC)
@@ -81,6 +83,7 @@ internal fun ProfilePage(api: ArgentApi, onMessage: (String) -> Unit, onNavigate
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(key = "header") { ProfileHeader(p, en) }
+        item(key = "social") { OwnSocialSection(api, p.userId, en, onMessage) }
         item(key = "stats") {
             val stats = listOf(
                 (if (en) "Lessons" else "Ders") to "${p.lessonsCompleted}/${p.lessonsTotal}",
@@ -147,6 +150,35 @@ internal fun ProfilePage(api: ArgentApi, onMessage: (String) -> Unit, onNavigate
             }
         }
     }
+}
+
+/** Own page: posts, followers and following (the same lists other people see on this user's public profile). */
+@Composable
+private fun OwnSocialSection(api: ArgentApi, userId: String, en: Boolean, onMessage: (String) -> Unit) {
+    var social by remember(userId) { mutableStateOf<SocialProfileDto?>(null) }
+    var section by remember(userId) { mutableStateOf<SocialSection?>(SocialSection.POSTS) }
+    var openUser by remember(userId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(userId, en) {
+        while (true) {
+            runCatching { api.socialProfile(userId, en) }.onSuccess { social = it }
+            delay(15_000)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val s = social
+        if (s == null) {
+            ShimmerBox(height = 56.dp)
+        } else {
+            SocialCountsRow(s, section, en, showAchievements = false) { picked -> section = picked }
+            when (section) {
+                SocialSection.POSTS -> UserPostsColumn(api, userId, en, onMessage)
+                SocialSection.FOLLOWERS -> FollowListColumn(api, userId, followers = true, en = en, onOpen = { openUser = it }, onMessage = onMessage)
+                SocialSection.FOLLOWING -> FollowListColumn(api, userId, followers = false, en = en, onOpen = { openUser = it }, onMessage = onMessage)
+                else -> Unit
+            }
+        }
+    }
+    openUser?.let { id -> UserProfileSheet(api, id, onDismiss = { openUser = null }, onMessage = onMessage) }
 }
 
 @Composable

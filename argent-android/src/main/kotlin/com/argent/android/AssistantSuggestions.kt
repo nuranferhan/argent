@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -24,9 +26,10 @@ internal fun AssistantSuggestions(
     onSuggestion: (String) -> Unit,
 ) {
     val suggestions = AssistantPromptCatalog.suggestions(language)
+    // Scrollable so the last suggestion is never cut off on small screens.
     Column(
-        modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.Center,
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.Top,
     ) {
         Text(
             UiStrings.text(UiTextKey.ASSISTANT_GREETING, language),

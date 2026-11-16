@@ -449,11 +449,10 @@ class TradingService(
             log.info("Replaying settlement for trade {}", event.trade.id)
             try {
                 persistAndSettle(event.trade)
-            } catch (failure: IllegalStateException) {
+            } catch (failure: com.argent.ledger.OrphanedHoldException) {
                 // Old databases may contain a trade row whose matching order was
                 // cancelled and whose settlement never committed. Do not let one
                 // orphan prevent the gateway from serving healthy accounts.
-                if (failure.message?.startsWith("Missing funds hold for order ") != true) throw failure
                 log.error(
                     "Skipping orphaned legacy trade during settlement recovery tradeId={} buyOrderId={} sellOrderId={}: {}",
                     event.trade.id,

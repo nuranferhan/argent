@@ -24,8 +24,8 @@ android {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 107
-        versionName = "1.0.7"
+        versionCode = 108
+        versionName = "1.0.8"
     }
 
     buildFeatures {
@@ -56,7 +56,12 @@ android {
     buildTypes {
         debug {
             manifestPlaceholders["allowCleartextTraffic"] = "true"
-            buildConfigField("String", "GATEWAY_URL", "\"http://10.0.2.2:8080\"")
+            // Emulator default. Physical device over Wi-Fi: -PARGENT_DEBUG_GATEWAY_URL=http://<PC-LAN-IP>:8080
+            // (or use `adb reverse tcp:8080 tcp:8080` and http://127.0.0.1:8080).
+            val debugGatewayUrl = providers.gradleProperty("ARGENT_DEBUG_GATEWAY_URL").orNull
+                ?: System.getenv("ARGENT_DEBUG_GATEWAY_URL")
+                ?: "http://10.0.2.2:8080"
+            buildConfigField("String", "GATEWAY_URL", "\"${debugGatewayUrl.trim().trimEnd('/')}\"")
         }
         release {
             manifestPlaceholders["allowCleartextTraffic"] = "false"

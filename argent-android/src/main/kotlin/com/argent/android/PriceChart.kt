@@ -33,7 +33,7 @@ internal fun PriceChart(
         return
     }
     // A single observation is drawn as a flat line so the chart is never an empty box.
-    val points = ticks.map { it.p }.let { if (it.size == 1) listOf(it[0], it[0]) else it }
+    val points = ticks.withoutOutliers().map { it.p }.let { if (it.size == 1) listOf(it[0], it[0]) else it }
     if (compact) {
         // The default view is drawn natively: no WebView, no JavaScript, so it is visible the instant the screen
         // appears and after every tab switch. The interactive candle chart is only used in the expanded view.

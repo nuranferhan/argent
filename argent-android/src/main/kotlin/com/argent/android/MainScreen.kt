@@ -86,8 +86,20 @@ import com.argent.client.core.technicalAnalysis
 import com.argent.client.core.ticker
 import com.argent.client.core.tickerFlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
+
+// ---- VİOP kontratları geçici olarak gizli ----
+// Simüle VİOP kontratı (örn. XU030-202612) vadeli/tarihli göründüğü için şimdilik uygulamada listelenmiyor,
+// kayan fiyat bandında ve piyasa araçlarında da çıkmıyor. Tekrar göstermek için SHOW_VIOP değerini true yap.
+private const val SHOW_VIOP = false
+private val viopSymbolPattern = Regex("^[A-Z0-9]+-\\d{6}$")
+
+// ---- AAPL opsiyon kontratları (AAPL-20261218-C-350, AAPL-20261218-P-330) geçici olarak gizli ----
+// Tekrar göstermek için SHOW_OPTIONS değerini true yap.
+private const val SHOW_OPTIONS = false
+private val optionSymbolPattern = Regex(".*-\\d{8}-[CP]-.*")
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -168,6 +180,12 @@ internal fun MainScreen(
     var draftQuantity by remember { mutableStateOf("1") }
     var draftPrice by remember { mutableStateOf("") }
     val prices = remember { mutableStateListOf<ChartTick>() }
+    // Which symbol the observations in [prices] belong to. Every write below is checked against it, so a late response,
+    // a stale cache write or a quick symbol switch can never mix two symbols' prices into one chart.
+    var pricesOwner by remember { mutableStateOf("") }
+    // The symbol this composition is showing. Effects capture this immutable value instead of re-reading the state
+    // (which may already point to the next symbol while an old effect is still finishing).
+    val activeSymbol = symbol
     val chartMax = if (isLowRam) 150 else 600
     LaunchedEffect(me.userId, isGuest) {
         if (!isGuest) {
@@ -200,35 +218,53 @@ internal fun MainScreen(
     }
 
     LaunchedEffect(Unit) {
-        runCatching { instruments = api.instruments() }
+        // VİOP geçici olarak gizlendi. Eski satır (VİOP dahil):
+        // runCatching { instruments = api.instruments() }
+        runCatching { instruments = api.instruments().filter { (SHOW_VIOP || it.assetClass != "VIOP") && (SHOW_OPTIONS || it.assetClass != "OPTION") } }
     }
-    androidx.compose.runtime.DisposableEffect(symbol) {
-        onDispose { ChartCache.put(symbol, prices.toList()) }
+    androidx.compose.runtime.DisposableEffect(activeSymbol) {
+        onDispose { if (pricesOwner == activeSymbol) ChartCache.put(activeSymbol, prices.toList()) }
     }
     // Keep the cache current while the screen is alive, so the chart is already filled the next time it is shown.
-    LaunchedEffect(symbol) {
+    LaunchedEffect(activeSymbol) {
         while (true) {
             delay(2_000)
-            ChartCache.put(symbol, prices.toList())
+            if (pricesOwner == activeSymbol) ChartCache.put(activeSymbol, prices.toList())
         }
     }
-    LaunchedEffect(symbol) {
+    // Warm the cache of the symbols the user is most likely to open next, so their charts appear instantly.
+    LaunchedEffect(activeSymbol, instruments) {
+        if (instruments.isEmpty()) return@LaunchedEffect
+        delay(1_200)
+        val index = instruments.indexOfFirst { it.symbol == activeSymbol }
+        val neighbours = if (index >= 0) listOf(index + 1, index - 1, index + 2, index - 2).mapNotNull { instruments.getOrNull(it)?.symbol } else emptyList()
+        (neighbours + instruments.take(6).map { it.symbol }).distinct().filter { it != activeSymbol }.take(8).forEach { other ->
+            ChartPrefetch.history(api, other, chartMax)
+        }
+    }
+    LaunchedEffect(activeSymbol) {
         // Show the cached chart of this symbol at once, then merge the server history in one atomic update.
         Snapshot.withMutableSnapshot {
             prices.clear()
-            prices.addAll(ChartCache.get(symbol))
+            prices.addAll(ChartCache.get(activeSymbol))
+            pricesOwner = activeSymbol
         }
+        ticker = marketTickers[activeSymbol]?.takeIf { it.symbol == activeSymbol }
         launch {
             runCatching {
-                val history =
-                    api.history(symbol).takeLast(chartMax).mapNotNull { h ->
-                        h.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { ChartTick(h.timestamp, it) }
-                    }.filter { it.t > 0 }
-                if (history.isNotEmpty()) prices.mergeHistory(history, chartMax)
+                val history = fetchChartTicks(api, activeSymbol, chartMax)
+                if (history.isNotEmpty() && isActive && pricesOwner == activeSymbol) {
+                    prices.mergeHistory(history, chartMax)
+                    ChartCache.put(activeSymbol, prices.toList())
+                }
             }
         }
         launch {
             api.tickerFlow().collect { update ->
+                // VİOP geçici olarak gizlendi: bu sembollerin fiyat güncellemeleri bantta/listelerde kullanılmaz.
+                if (!SHOW_VIOP && viopSymbolPattern.matches(update.symbol)) return@collect
+                // Opsiyon kontratları geçici olarak gizlendi.
+                if (!SHOW_OPTIONS && optionSymbolPattern.matches(update.symbol)) return@collect
                 val price = update.price.toDoubleOrNull()
                 val reference = referencePrices.getOrPut(update.symbol) { price ?: 0.0 }
                 val enriched =
@@ -239,7 +275,7 @@ internal fun MainScreen(
                     }
                 marketTickers = marketTickers + (enriched.symbol to enriched)
                 lastMarketStreamUpdate = System.currentTimeMillis()
-                if (update.symbol == symbol) {
+                if (update.symbol == activeSymbol && pricesOwner == activeSymbol) {
                     ticker = enriched
                     update.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
                         prices.addLive(ChartTick(update.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
@@ -248,24 +284,32 @@ internal fun MainScreen(
             }
         }
     }
-    LaunchedEffect(symbol, refreshSeconds) {
+    LaunchedEffect(activeSymbol, refreshSeconds) {
         technicalAnalysis = null
-        launch { api.orderBookFlow(symbol).collect { book = it } }
+        launch { api.orderBookFlow(activeSymbol).collect { book = it } }
         while (true) {
-            runCatching {
-                ticker = api.ticker(symbol)
-                ticker?.price?.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
-                    prices.addLive(ChartTick(ticker?.timestamp?.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
+            // Price, order book and technical analysis load side by side, so a slow analysis never delays the price.
+            kotlinx.coroutines.coroutineScope {
+                launch {
+                    runCatching {
+                        val fresh = api.ticker(activeSymbol)
+                        if (isActive && fresh.symbol == activeSymbol) {
+                            ticker = fresh
+                            fresh.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
+                                if (pricesOwner == activeSymbol) prices.addLive(ChartTick(fresh.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
+                            }
+                        }
+                    }
                 }
-                book = api.orderBook(symbol)
-                technicalAnalysis = api.technicalAnalysis(symbol)
+                launch { runCatching { val b = api.orderBook(activeSymbol); if (isActive) book = b } }
+                launch { runCatching { val t = api.technicalAnalysis(activeSymbol); if (isActive) technicalAnalysis = t } }
             }
             delay(refreshSeconds * 1_000L)
         }
     }
-    LaunchedEffect(symbol, marketRefreshSeconds) {
+    LaunchedEffect(activeSymbol, marketRefreshSeconds) {
         while (true) {
-            runCatching { api.publicTrades(symbol) }.onSuccess { marketTrades = it }
+            runCatching { api.publicTrades(activeSymbol) }.onSuccess { if (isActive) marketTrades = it }
             delay(marketRefreshSeconds * 1_000L)
         }
     }
@@ -513,7 +557,7 @@ internal fun MainScreen(
                     TradePage(
                         api, instruments, symbol, {
                             symbol = it
-                        }, ticker, book, marketTrades, technicalAnalysis, prices, busy,
+                        }, ticker, book, marketTrades, technicalAnalysis, if (pricesOwner == symbol) prices else emptyList<ChartTick>(), busy,
                         isGuest = isGuest,
                         onSignIn = onLogout,
                         marketRefreshSeconds = marketRefreshSeconds,
@@ -560,6 +604,7 @@ internal fun MainScreen(
                             Page.ASSISTANT ->
                                 AssistantScreen(
                                     api,
+                                    me.userId,
                                     symbol,
                                     draftSide,
                                     draftType,
@@ -616,6 +661,10 @@ internal fun MainScreen(
                     )
             }
         }
+    }
+    // Floating robot mascot: hidden on the assistant page itself; tapping it opens ARGENT AI.
+    if (!(page == Page.ASSISTANT && menuDestination == null)) {
+        MascotOverlay(onOpenAssistant = { menuDestination = null; page = Page.ASSISTANT })
     }
     if (logoutConfirmVisible) {
         AlertDialog(

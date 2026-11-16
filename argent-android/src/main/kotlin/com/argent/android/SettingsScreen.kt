@@ -287,6 +287,32 @@ internal fun SettingsPage(
             }
         }
         item {
+            androidx.compose.runtime.remember { MascotPrefs.load(context) }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (language == "en") "AI mascot" else "AI maskotu", fontWeight = FontWeight.Bold)
+                    NotificationPreference(
+                        if (language == "en") "Show mascot" else "Maskotu göster",
+                        MascotPrefs.visible,
+                        onCheckedChange = { MascotPrefs.setVisible(context, it) },
+                    )
+                    NotificationPreference(
+                        if (language == "en") "Mascot sounds" else "Maskot sesleri",
+                        MascotPrefs.soundOn,
+                        onCheckedChange = { MascotPrefs.setSound(context, it) },
+                    )
+                    OutlinedButton(onClick = { MascotPrefs.resetPosition(context) }) {
+                        Text(if (language == "en") "Reset position" else "Konumu sıfırla")
+                    }
+                    Text(
+                        if (language == "en") "Tap the mascot to open ARGENT AI. Drag it to move it anywhere on the screen." else "Maskota dokununca ARGENT AI açılır. Ekranda istediğiniz yere sürükleyebilirsiniz.",
+                        color = Muted,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+        item {
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(UiStrings.text(UiTextKey.LANGUAGE, language), fontWeight = FontWeight.Bold)

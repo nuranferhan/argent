@@ -40,3 +40,17 @@ internal fun startCandleRetention(
         }
     }
 }
+
+/** Removes Argent AI posts, comments and relations of deleted accounts shortly after the account is deleted. */
+internal fun startSocialPurge(
+    scope: CoroutineScope,
+    ds: javax.sql.DataSource,
+) {
+    scope.launch {
+        while (true) {
+            runCatching { purgeDeletedUserSocialContent(ds) }
+                .onFailure { maintenanceLog.warn("Social content purge failed", it) }
+            delay(10 * 60 * 1_000L)
+        }
+    }
+}

@@ -289,12 +289,12 @@ class LedgerService(
         val canonicalId = OrderHoldAliases.selectAll().where { OrderHoldAliases.orderId eq orderId }
             .firstOrNull()?.get(OrderHoldAliases.holdOrderId) ?: orderId
         val hold = OrderHolds.selectAll().where { OrderHolds.orderId eq canonicalId }.firstOrNull()
-            ?: throw IllegalStateException("Missing funds hold for order $orderId")
+            ?: throw OrphanedHoldException("Missing funds hold for order $orderId")
         if (hold[OrderHolds.userId] != userId || hold[OrderHolds.asset] != asset) {
             throw IllegalStateException("Funds hold does not match order $orderId owner/asset")
         }
         val left = hold[OrderHolds.remaining]
-        if (left < amount) throw IllegalStateException("Hold remaining $left < $amount for $orderId")
+        if (left < amount) throw OrphanedHoldException("Hold remaining $left < $amount for $orderId")
         OrderHolds.update({ OrderHolds.orderId eq canonicalId }) { it[remaining] = left - amount }
         val current = lockBalance(userId, asset) ?: throw IllegalStateException("No balance for $userId $asset")
         if (current[Balances.held] < amount) {
@@ -448,3 +448,6 @@ class LedgerService(
 
     class OptimisticLockException(msg: String) : RuntimeException(msg)
 }
+
+/** Hold is missing or already drained for an order; settlement cannot proceed (legacy/orphaned trade during recovery). */
+class OrphanedHoldException(message: String) : IllegalStateException(message)

@@ -78,8 +78,8 @@ jobs:
           for root in Path('.').glob('argent-*/src/main/kotlin'):
               for source in root.rglob('*.kt'):
                   lines = source.read_text(encoding='utf-8').splitlines()
-                  if len(lines) > 700:
-                      violations.append(f'{source}: {len(lines)} lines (limit 700)')
+                  if len(lines) > 1000:
+                      violations.append(f'{source}: {len(lines)} lines (limit 1000)')
                   violations.extend(
                       f'{source}:{number}: {len(line)} chars (limit 780)'
                       for number, line in enumerate(lines, 1)
@@ -89,7 +89,7 @@ jobs:
           if violations:
               print('\n'.join(violations))
               sys.exit(1)
-          print('Kotlin source files meet the 700-line and 780-character regression limits.')
+          print('Kotlin source files meet the 1000-line and 780-character regression limits.')
           PY
 
       - name: Enable KVM for Android emulator

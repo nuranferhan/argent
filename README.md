@@ -1,10 +1,24 @@
 # ARGENT - Paper Trading Platform
 
-[![CI](https://github.com/nuranferhan/argent/actions/workflows/ci.yml/badge.svg)](https://github.com/nuranferhan/argent/actions/workflows/ci.yml)  [▶️ ARGENT videosu](https://drive.google.com/file/d/1ggblq9ZRIR5iLo2keZh55Y5WGbn2pvzC/view?usp=sharing)
+[![CI](https://github.com/nuranferhan/argent/actions/workflows/ci.yml/badge.svg)](https://github.com/nuranferhan/argent/actions/workflows/ci.yml)  **Kotlin · Ktor · PostgreSQL · Redis · RabbitMQ · Compose Desktop · Android · Docker**
 
-ARGENT, kripto ve çoklu varlık piyasalarında emir yaşam döngüsünü, portföyü ve çift girişli muhasebeyi tek uygulamada deneyimleten bir **paper trading platformudur**. Gerçek aracı kuruma emir göndermez; emirler ARGENT eşleştirme motorunda işlenir.
+ARGENT, kripto ve çoklu varlık piyasalarında emir yaşam döngüsünü, portföyü ve çift girişli muhasebeyi tek uygulamada deneyimleten bir **paper trading platformudur**. Gerçek aracı kuruma emir göndermez; emirler ARGENT eşleştirme motorunda işlenir. Gerçek para, para yatırma veya çekme yoktur; yeni hesaplara sanal bakiye tanımlanır.
 
-**Kotlin · Ktor · PostgreSQL · Redis · RabbitMQ · Compose Desktop · Android · Docker**
+**İşlem:** Kullanıcı kripto, BIST ve ABD hisseleri, fonlarda piyasa, limit, IOC, FOK, stop, stop-limit, trailing stop ve OCO emirleri verir; kısmi dolumları, iptalleri ve emir geçmişini izler. Emir defteri, fiyat ve portföy WebSocket ile canlı akar. Emirler gönderilmeden önce sunucu tarafında risk kontrollerinden geçer; her eşleşme ve bakiye hareketi çift girişli ledger'a yazılır. İzleme listeleri, fiyat alarmları ve her işleme not eklenebilen işlem günlüğü bulunur.
+
+**Analiz ve portföy:** Grafiklerde SMA, EMA, RSI, MACD, Bollinger ve VWAP göstergeleri kullanılır. Performans panosu getiri ve işlem istatistiklerini ledger kayıtlarından hesaplar; raporlar PDF ve CSV olarak dışa aktarılır. Hesap başına birden fazla portföy/çalışma alanı açılabilir; çalışma alanlarına üye davet edilir ve roller atanır. Paper hesabı istenildiğinde sıfırlanır. Resmî kaynaklardan (Federal Reserve, SEC, ECB, TCMB) haber başlıkları sunulur.
+
+**Öğrenme ve topluluk:** Seviyeli eğitim dersleri ve sınavlar, XP, günlük seri ve rozet sistemiyle ilerler. Kullanıcılar yarışma oluşturur veya katılım koduyla katılır, liderlik tablosunu izler. Sosyal akışta gönderi paylaşılır, yorum yapılır, kullanıcılar takip edilir; engelleme ve bildirme akışı ile yönetici moderasyonu vardır. Kullanıcı rıza verdikten sonra ARGENT AI portföyü, emirleri ve piyasayı açıklar; kullanıcının izniyle emir gönderip bakiye değiştirebilir.
+
+**Platform:** Android uygulaması bildirimler (FCM), biyometrik kilit, ana ekran widget'ı, Türkçe/İngilizce arayüz, açık/koyu tema ve Google ile giriş sunar; hesap uygulama içinden silinebilir. Compose Desktop terminali aynı gateway'e bağlanır. ARGENT; Ktor tabanlı gateway, bağımsız eşleştirme motoru, ledger, risk ve piyasa modüllerinden oluşan çok modüllü bir Kotlin projesidir. Kalıcı veriler PostgreSQL'de, önbellek ve sayaçlar Redis'te, servis olayları RabbitMQ üzerinde tutulur; tüm yığın Docker Compose ile ayağa kalkar.
+
+<div align="center">
+  <img width="100%" alt="Image" src="https://github.com/user-attachments/assets/615df1f6-3d43-48b8-ae87-a7c201bc3c10" />
+</div>
+
+## Yayın durumu
+
+ARGENT Android uygulaması **Google Play'de yayınlanmak üzere hazırlanmaktadır**. Yayın öncesinde sunucu altyapısı, gizlilik politikası ve kapalı test aşamaları tamamlanacaktır. Yayınlandığında mağaza bağlantısı bu bölüme eklenecektir.
 
 ## Mimari ve kullanılan teknolojiler
 
@@ -86,7 +100,7 @@ flowchart TB
 
 **Veri akışı:** Kripto kotasyonları öncelikle Binance public akışından, akış kullanılamadığında CoinGecko herkese açık snapshot uç noktasından alınır. Ekranda kaynak ve güncelleme zamanı gösterilir. BIST ve ABD hisseleri varsayılan olarak paper simülasyonudur; kaynak etiketi görünür ve simüle fiyat emir/veri geçmişi üretmez. Haberler Federal Reserve, SEC, ECB ve TCMB'nin herkese açık RSS/Atom başlıklarından alınır; uygulama tam haber metni saklamaz. Türkçe başlık çevirileri sunucu tarafında isteğe bağlı Groq yapılandırmasıyla üretilir; çeviri yoksa özgün başlık gösterilir.
 
-**AI ve güvenlik:** AI sohbeti, kullanıcı açık rıza verdikten sonra soruyu ve yanıt için gereken asgari hesap/emir/piyasa bağlamını yapılandırılmış sağlayıcıya (varsayılan Groq) gönderir; ad, e-posta, kullanıcı kimliği ve ham kimlik bilgileri gönderilmez. Kullanıcı başına 5 başlangıç sorusu ve UTC gününde 1 ücretsiz soru, PostgreSQL'de sunucu tarafında uygulanır. `ARGENT_AI_DAILY_TOKEN_BUDGET` toplam günlük tahmini token bütçesini sınırlar; Redis yalnızca kullanım sayacını izler. Kısa yanıt sınırı, kısa süreli yanıt önbelleği ve yapılandırılabilir `ARGENT_AI_BASE_URL`/`ARGENT_AI_MODEL` maliyeti azaltır. Rıza geri çekilebilir; kota veya sistem bütçesi bittiğinde gateway isteği reddeder. AI emir göndermez veya bakiye değiştirmez.
+**AI ve güvenlik:** AI sohbeti, kullanıcı açık rıza verdikten sonra soruyu ve yanıt için gereken asgari hesap/emir/piyasa bağlamını yapılandırılmış sağlayıcıya (varsayılan Groq) gönderir; ad, e-posta, kullanıcı kimliği ve ham kimlik bilgileri gönderilmez. Kullanıcı başına 5 başlangıç sorusu ve UTC gününde 1 ücretsiz soru, PostgreSQL'de sunucu tarafında uygulanır. `ARGENT_AI_DAILY_TOKEN_BUDGET` toplam günlük tahmini token bütçesini sınırlar; Redis yalnızca kullanım sayacını izler. Kısa yanıt sınırı, kısa süreli yanıt önbelleği ve yapılandırılabilir `ARGENT_AI_BASE_URL`/`ARGENT_AI_MODEL` maliyeti azaltır. Rıza geri çekilebilir; kota veya sistem bütçesi bittiğinde gateway isteği reddeder. AI emri kendiliğinden göndermez; yalnızca taslak hazırlar, gönderim kullanıcı onayıyla olur.
 
 
 ## Öne çıkanlar
@@ -140,3 +154,5 @@ API yüzeyi ve bağımlılık koordinatları `argent-matching-core` Gradle modü
 ## Ayarlar ve gizli bilgiler
 
 Terminal ve Android Ayarlar bölümünde hesap özeti, açık/koyu tema, metin boyutu ve yenileme aralığı bulunur. Örnek değişkenler `.env.example` içindedir.
+
+[▶️ ARGENT videosu v.1 (25.10.26 tarihinden sonraki özellikleri içermez)](https://drive.google.com/file/d/1ggblq9ZRIR5iLo2keZh55Y5WGbn2pvzC/view?usp=sharing)

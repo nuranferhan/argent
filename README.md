@@ -155,4 +155,4 @@ API yüzeyi ve bağımlılık koordinatları `argent-matching-core` Gradle modü
 
 Terminal ve Android Ayarlar bölümünde hesap özeti, açık/koyu tema, metin boyutu ve yenileme aralığı bulunur. Örnek değişkenler `.env.example` içindedir.
 
-[▶️ ARGENT videosu v.1 (25.10.26 tarihinden sonraki özellikleri içermez)](https://drive.google.com/file/d/1ggblq9ZRIR5iLo2keZh55Y5WGbn2pvzC/view?usp=sharing)
+[▶️ ARGENT videosu v.1 (06.11.26)](https://drive.google.com/file/d/1ggblq9ZRIR5iLo2keZh55Y5WGbn2pvzC/view?usp=sharing)

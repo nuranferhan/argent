@@ -124,7 +124,14 @@ internal fun fundLiquidityAccount(
 ) {
     val instruments = Instruments.all.filter { it.active && it.assetClass in LIQUIDITY_ASSET_CLASSES }
     val quoteAmounts = mapOf("TRY" to BigDecimal("100000000"), "USDT" to BigDecimal("5000000"), "USD" to BigDecimal("5000000"))
-    val cryptoAmounts = mapOf("BTC" to BigDecimal("50"), "ETH" to BigDecimal("400"), "SOL" to BigDecimal("5000"))
+    val cryptoAmounts =
+        mapOf(
+            "BTC" to BigDecimal("50"), "ETH" to BigDecimal("400"), "SOL" to BigDecimal("5000"),
+            "BNB" to BigDecimal("1500"), "XRP" to BigDecimal("800000"), "DOGE" to BigDecimal("10000000"),
+            "ADA" to BigDecimal("5000000"), "AVAX" to BigDecimal("80000"), "LINK" to BigDecimal("100000"),
+            "TRX" to BigDecimal("4000000"), "DOT" to BigDecimal("600000"), "LTC" to BigDecimal("15000"),
+            "BCH" to BigDecimal("3000"), "TON" to BigDecimal("700000"), "XLM" to BigDecimal("6000000"),
+        )
     val funding = linkedMapOf<String, BigDecimal>()
     instruments.map { it.quoteAsset }.distinct().forEach { quote ->
         funding[quote] = quoteAmounts[quote] ?: BigDecimal("1000000")

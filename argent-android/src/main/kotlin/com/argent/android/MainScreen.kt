@@ -101,6 +101,14 @@ private val viopSymbolPattern = Regex("^[A-Z0-9]+-\\d{6}$")
 private const val SHOW_OPTIONS = false
 private val optionSymbolPattern = Regex(".*-\\d{8}-[CP]-.*")
 
+/** Symbols that scroll in the top marquee when the catalog is large; the rest stays reachable via search and lists. */
+private val FEATURED_TICKER_SYMBOLS = setOf(
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT",
+    "THYAO", "GARAN", "ASELS", "AKBNK", "BIMAS", "KCHOL", "TUPRS", "EREGL",
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "NFLX", "AMD", "JPM", "KO", "DIS",
+    "SPY", "QQQ", "GLD", "TLT",
+)
+
 @Composable
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 internal fun MainScreen(
@@ -259,6 +267,18 @@ internal fun MainScreen(
                 }
             }
         }
+        // The catalog holds ~100 symbols (~200 updates/s). Merge updates into state in short batches instead of one
+        // map copy + recomposition per message. The active symbol still updates immediately below.
+        val pendingTickers = HashMap<String, TickerDto>()
+        launch {
+            while (true) {
+                delay(400)
+                if (pendingTickers.isNotEmpty()) {
+                    marketTickers = marketTickers + pendingTickers
+                    pendingTickers.clear()
+                }
+            }
+        }
         launch {
             api.tickerFlow().collect { update ->
                 // VİOP geçici olarak gizlendi: bu sembollerin fiyat güncellemeleri bantta/listelerde kullanılmaz.
@@ -273,7 +293,7 @@ internal fun MainScreen(
                     } else {
                         update
                     }
-                marketTickers = marketTickers + (enriched.symbol to enriched)
+                pendingTickers[enriched.symbol] = enriched
                 lastMarketStreamUpdate = System.currentTimeMillis()
                 if (update.symbol == activeSymbol && pricesOwner == activeSymbol) {
                     ticker = enriched
@@ -427,7 +447,13 @@ internal fun MainScreen(
             }
             if (page == Page.TRADE && menuDestination == null) {
                 val optionCode = Regex(".*-\\d{8}-[CP]-.*")
-                val tickerItems = marketTickers.values.filter { !it.symbol.matches(optionCode) }.sortedBy { it.symbol }
+                val allTickerItems =
+                    marketTickers.values.filter { !it.symbol.matches(optionCode) }.sortedBy { it.symbol }
+                val tickerItems =
+                    if (allTickerItems.size <= 30) allTickerItems
+                    else {
+                        allTickerItems.filter { it.symbol in FEATURED_TICKER_SYMBOLS }.ifEmpty { allTickerItems.take(30) }
+                    }
                 if (tickerItems.isNotEmpty()) {
                     val tickerText = buildAnnotatedString {
                         repeat(2) {

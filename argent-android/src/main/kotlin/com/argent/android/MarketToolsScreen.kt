@@ -299,7 +299,7 @@ private fun ScreenerTab(
         if (rows.isEmpty()) item {
             EmptyState(if (en) "No matching instruments" else "Eşleşen enstrüman yok", if (en) "Change filters or search text." else "Filtreleri ya da arama metnini değiştirin.")
         }
-        items(rows.take(80), key = { it.first.symbol }) { (inst, t) ->
+        items(rows.take(300), key = { it.first.symbol }) { (inst, t) ->
             Card(
                 Modifier.fillMaxWidth().clickable { onSymbolSelected(inst.symbol) },
                 colors = CardDefaults.cardColors(containerColor = Panel),

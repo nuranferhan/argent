@@ -73,7 +73,13 @@ class CoinGeckoMarketDataProvider : SnapshotMarketDataProvider {
     @Volatile private var cache: Pair<Long, Map<String, Pair<String, String?>>>? = null
 
     override suspend fun fetch(symbols: List<String>): List<TickerUpdate> {
-        val ids = mapOf("BTCUSDT" to "bitcoin", "ETHUSDT" to "ethereum", "SOLUSDT" to "solana")
+        val ids = mapOf(
+            "BTCUSDT" to "bitcoin", "ETHUSDT" to "ethereum", "SOLUSDT" to "solana",
+            "BNBUSDT" to "binancecoin", "XRPUSDT" to "ripple", "DOGEUSDT" to "dogecoin", "ADAUSDT" to "cardano",
+            "AVAXUSDT" to "avalanche-2", "LINKUSDT" to "chainlink", "TRXUSDT" to "tron", "DOTUSDT" to "polkadot",
+            "LTCUSDT" to "litecoin", "BCHUSDT" to "bitcoin-cash", "TONUSDT" to "the-open-network",
+            "XLMUSDT" to "stellar",
+        )
         val supported = ids.filterKeys { it in symbols }
         val values = fetchPrices(supported.values.toSet())
         return supported.mapNotNull { (symbol, id) ->
@@ -85,7 +91,7 @@ class CoinGeckoMarketDataProvider : SnapshotMarketDataProvider {
 
     private suspend fun fetchPrices(ids: Set<String>): Map<String, Pair<String, String?>> {
         val now = System.currentTimeMillis()
-        cache?.takeIf { now - it.first < CACHE_MS }?.let { return it.second }
+        cache?.takeIf { now - it.first < CACHE_MS && it.second.keys.containsAll(ids) }?.let { return it.second }
         if (ids.isEmpty()) return emptyMap()
         val uri = URI("https://api.coingecko.com/api/v3/simple/price?ids=${ids.sorted().joinToString(",")}&vs_currencies=usd&include_24hr_change=true")
         val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8)).header("Accept", "application/json").GET().build()

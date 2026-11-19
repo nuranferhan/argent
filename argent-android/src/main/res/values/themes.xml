@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark window background so no white screen flashes before the first Compose frame. -->
+    <style name="Theme.Argent" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FF0B0E12</item>
+    </style>
+</resources>

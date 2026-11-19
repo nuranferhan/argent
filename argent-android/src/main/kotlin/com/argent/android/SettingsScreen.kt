@@ -101,6 +101,8 @@ internal fun SettingsPage(
     var quietHours by remember { mutableStateOf(notificationPrefs.getBoolean("quiet_enabled", false)) }
     var quietStart by remember { mutableStateOf(notificationPrefs.getInt("quiet_start", 22 * 60) / 60) }
     var quietEnd by remember { mutableStateOf(notificationPrefs.getInt("quiet_end", 7 * 60) / 60) }
+    // Every change is saved immediately; there is no separate save button.
+    fun commit() = onSave(d, size, interval, marketInterval, language)
     fun notifyPreferences() = onNotificationPreferencesChanged(
         NotificationPreferencesDto(
             orderUpdates = orderNotifications,
@@ -257,7 +259,7 @@ internal fun SettingsPage(
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(UiStrings.text(UiTextKey.ACCOUNT, language), fontWeight = FontWeight.Bold)
-                    Text(me.displayName, color = Muted)
+                    Text(argentAiName(me.userId, me.displayName), color = Muted)
                     Text(me.email, color = Muted)
                     Text("${UiStrings.text(UiTextKey.ROLE, language)}: ${me.tenantRole}", color = Muted)
                 }
@@ -320,10 +322,12 @@ internal fun SettingsPage(
                         Choice(if (language == "tr") "✓ Türkçe" else "Türkçe", language == "tr") {
                             language = "tr"
                             onLanguagePreview(language)
+                            commit()
                         }
                         Choice(if (language == "en") "✓ English" else "English", language == "en") {
                             language = "en"
                             onLanguagePreview(language)
+                            commit()
                         }
                     }
                 }
@@ -347,6 +351,7 @@ internal fun SettingsPage(
                         ) {
                             d = true
                             onPreview(d, size)
+                            commit()
                         }
                         Choice(
                             if (!d) {
@@ -361,13 +366,14 @@ internal fun SettingsPage(
                         ) {
                             d = false
                             onPreview(d, size)
+                            commit()
                         }
                     }
                     Text(UiStrings.formatted(UiTextKey.TEXT_SIZE, language, (size * 100).toInt()))
                     Slider(value = size, onValueChange = {
                         size = it
                         onPreview(d, size)
-                    }, valueRange = .85f..1.3f)
+                    }, onValueChangeFinished = { commit() }, valueRange = .85f..1.3f)
                 }
             }
         }
@@ -387,7 +393,10 @@ internal fun SettingsPage(
                             Choice(
                                 if (marketInterval == seconds) "✓ $label" else label,
                                 marketInterval == seconds,
-                            ) { marketInterval = seconds }
+                            ) {
+                                marketInterval = seconds
+                                commit()
+                            }
                         }
                     }
                     Text(
@@ -397,7 +406,7 @@ internal fun SettingsPage(
                     )
                     Slider(value = interval.toFloat(), onValueChange = {
                         interval = it.toInt().coerceAtLeast(1)
-                    }, valueRange = 1f..10f, steps = 8)
+                    }, onValueChangeFinished = { commit() }, valueRange = 1f..10f, steps = 8)
                 }
             }
         }
@@ -472,11 +481,6 @@ internal fun SettingsPage(
                     }
                 }
             }
-        }
-        item {
-            Button(onClick = {
-                onSave(d, size, interval, marketInterval, language)
-            }) { Text(UiStrings.text(UiTextKey.SAVE_SETTINGS, language)) }
         }
         item { Text(UiStrings.text(UiTextKey.MARKET_COVERAGE, language), color = Gold, fontWeight = FontWeight.Bold) }
         item { Text(UiStrings.text(UiTextKey.MARKET_COVERAGE_DESCRIPTION, language), color = Muted) }

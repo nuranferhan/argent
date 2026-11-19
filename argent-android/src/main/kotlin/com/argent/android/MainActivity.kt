@@ -72,7 +72,6 @@ private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder:
     var scale by remember { mutableStateOf(prefs.getFloat("scale", 1f)) }
     var refresh by remember { mutableStateOf(prefs.getInt("refresh", 4)) }
     var marketRefresh by remember { mutableStateOf(prefs.getInt("marketRefresh", 60).coerceIn(60, 900)) }
-    var tourComplete by remember { mutableStateOf(prefs.getBoolean("first_launch_tour_complete", false)) }
     var language by remember {
         mutableStateOf((prefs.getString("language", "tr") ?: "tr").takeIf { it in setOf("tr", "en") } ?: "tr")
     }
@@ -160,8 +159,10 @@ private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder:
                 ArgentNotifications.ensureChannels(context)
                 if (me != null) runCatching { ArgentNotifications.syncToken(context, api) }
             }
-            LaunchedEffect(restoringSession, tourComplete, guest, me?.userId) {
-                if (!restoringSession && tourComplete && (guest || me != null)) {
+            // Lets every screen recognise the signed-in administrator account (ARGENT AI) straight away.
+            LaunchedEffect(me?.userId, me?.role) { ArgentAiIdentity.noteSession(me) }
+            LaunchedEffect(restoringSession, guest, me?.userId) {
+                if (!restoringSession && (guest || me != null)) {
                     (context as? MainActivity)?.reportFullyDrawn()
                 }
             }
@@ -172,11 +173,6 @@ private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder:
             if (restoringSession) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.CircularProgressIndicator()
-                }
-            } else if (!tourComplete) {
-                FirstLaunchTour {
-                    prefs.edit().putBoolean("first_launch_tour_complete", true).apply()
-                    tourComplete = true
                 }
             } else if (me == null && !guest) {
                 LoginScreen(api, onLogin = { me = it }, onGuest = { guest = true })

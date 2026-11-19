@@ -176,7 +176,13 @@ class LiquidityProvider(
         val kept = live.filterNot { it in stale }
 
         // 2. Top the ladder up on both sides (at most a few new orders per cycle so it builds up and moves naturally).
-        val strategyCap = if (instrument.assetClass == AssetClass.CRYPTO) BigDecimal("0.15") else BigDecimal("60")
+        val strategyCap =
+            when {
+                instrument.assetClass != AssetClass.CRYPTO -> BigDecimal("60")
+                instrument.baseAsset in LEGACY_CRYPTO_BASES -> BigDecimal("0.15")
+                // Newer pairs trade from $0.1 to $600 per coin, so a coin-count cap is meaningless: size by value.
+                else -> CRYPTO_TOP_QUOTE_NOTIONAL.divide(last, instrument.qtyScale + 8, RoundingMode.DOWN)
+            }
         val notionalCap = maxQuoteNotional.divide(last, instrument.qtyScale + 8, RoundingMode.DOWN)
         val topQty = strategyCap.min(notionalCap)
         if (LadderMath.alignToLot(topQty, lot, instrument.qtyScale).signum() <= 0) return
@@ -319,6 +325,8 @@ class LiquidityProvider(
 
     private companion object {
         const val CYCLE_MS = 1_000L
+        val LEGACY_CRYPTO_BASES = setOf("BTC", "ETH", "SOL")
+        val CRYPTO_TOP_QUOTE_NOTIONAL: BigDecimal = BigDecimal("2000")
         const val LEVELS = 6
         const val MAX_NEW_PER_SIDE = 3
         const val CHURN_PROBABILITY = 0.2

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -135,7 +134,7 @@ internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
             var first = true
             while (true) {
                 runCatching { api.contestLeaderboard(id) }
-                    .onSuccess { board = it }
+                    .onSuccess { board = DemoCommunity.adjust(it, System.currentTimeMillis()) }
                     .onFailure { if (first) onMessage(userMessage(it, en)) }
                 boardLoading = false
                 first = false
@@ -173,7 +172,7 @@ internal fun CommunityPage(api: ArgentApi, onMessage: (String) -> Unit) {
                                 color = Muted, fontSize = 11.sp,
                             )
                         }
-                        item(key = "invite") {
+                        if (!isAdmin) item(key = "invite") {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(inviteCode, { inviteCode = it.uppercase().take(12) }, Modifier.weight(1f), label = { Text(if (en) "Invite code" else "Davet kodu") }, singleLine = true)
                                 Button(enabled = inviteCode.length >= 4, onClick = {
@@ -344,7 +343,10 @@ private fun ContestCard(contest: ContestDto, now: Long, en: Boolean, isAdmin: Bo
             )
             Text("${contest.participants} ${if (en) "participants" else "katılımcı"}", color = Muted, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (contest.joined) {
+                if (isAdmin) {
+                    // The administrator never competes, so the ranking stays fair for everybody else.
+                    Text(if (en) "Administrators cannot take part in contests" else "Yönetici yarışmalara katılamaz", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                } else if (contest.joined) {
                     Text(if (en) "You joined ✓" else "Katıldın ✓", color = Green, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 } else if (phase == ContestPhase.SOON && now < contest.startsAt - 60_000L) {
                     Button(onClick = onJoin, modifier = Modifier.weight(1f)) { Text(if (en) "Join" else "Katıl", maxLines = 1) }
@@ -470,14 +472,15 @@ private fun LeaderboardRow(entry: ContestEntryDto, maxAbs: Double, en: Boolean, 
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("${entry.rank}", color = medal ?: Muted, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.size(24.dp))
-                Box(Modifier.size(30.dp).clip(CircleShape).background(Line), contentAlignment = Alignment.Center) {
-                    Text(entry.participant.firstOrNull()?.uppercase() ?: "?", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
+                UserAvatar(entry.userId, entry.participant, 30.dp, 13.sp)
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        if (entry.isMe) "${entry.participant} (${if (en) "you" else "sen"})" else entry.participant,
-                        fontWeight = if (entry.isMe) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (entry.isMe) "${argentAiName(entry.userId, entry.participant)} (${if (en) "you" else "sen"})" else argentAiName(entry.userId, entry.participant),
+                            fontWeight = if (entry.isMe) FontWeight.Bold else FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (isDemoUser(entry.userId)) DemoChip(en)
+                    }
                     Text(
                         "${entry.league} · ${if (en) "Lv" else "Sv"} ${entry.level}" + if (entry.badges.isNotEmpty()) "  " + entry.badges.take(3).joinToString("") else "",
                         color = leagueColor(entry.league), fontSize = 10.sp, maxLines = 1,

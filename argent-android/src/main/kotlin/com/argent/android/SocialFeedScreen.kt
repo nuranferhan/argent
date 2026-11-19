@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -160,7 +159,7 @@ internal fun ArgentAiFeed(api: ArgentApi, isAdmin: Boolean, onMessage: (String) 
                             symbol = symbolFilter,
                             limit = FEED_PAGE,
                         )
-                    posts = page
+                    posts = if (mode == FeedMode.FOLLOWING) page else DemoCommunity.mergeFeed(page, mode == FeedMode.POPULAR, symbolFilter, en)
                     canLoadMore = page.size >= FEED_PAGE
                 }
                 FeedMode.BLOCKED -> blocked = api.blockedUsers()
@@ -202,6 +201,7 @@ internal fun ArgentAiFeed(api: ArgentApi, isAdmin: Boolean, onMessage: (String) 
     }
 
     fun toggleLike(post: SocialPostDto) {
+        if (isDemoPost(post.id)) { onMessage(demoNotice(en)); return }
         val want = !post.liked
         posts = posts.map { if (it.id == post.id) it.copy(liked = want, likes = (it.likes + if (want) 1 else -1).coerceAtLeast(0)) else it }
         scope.launch {
@@ -468,15 +468,16 @@ private fun PostCard(
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Line).clickable { onOpenProfile() }, contentAlignment = Alignment.Center) {
-                    Text(post.author.firstOrNull()?.uppercase() ?: "?", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
+                UserAvatar(post.authorId, post.author, 34.dp, 14.sp, Modifier.clickable { onOpenProfile() })
                 Column(Modifier.weight(1f)) {
-                    Text(if (post.mine) "${post.author} (${if (en) "you" else "sen"})" else post.author, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clickable { onOpenProfile() })
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (post.mine) "${argentAiName(post.authorId, post.author)} (${if (en) "you" else "sen"})" else argentAiName(post.authorId, post.author), fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clickable { onOpenProfile() })
+                        if (isDemoUser(post.authorId)) DemoChip(en)
+                    }
                     Text(fmt(post.createdAt, lang), color = Muted, fontSize = 10.sp, maxLines = 1)
                 }
                 if (!post.mine && post.following) Text(if (en) "Following" else "Takipte", color = Green, fontSize = 10.sp)
-                Box {
+                if (!isDemoPost(post.id)) Box {
                     TextButton(onClick = { menu = true }) { Text("⋯", fontSize = 18.sp, color = Muted) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (!post.mine) {
@@ -657,15 +658,20 @@ private fun CommentsSheet(
     var sending by remember(post.id) { mutableStateOf(false) }
 
     LaunchedEffect(post.id) {
-        runCatching { api.socialComments(post.id) }
-            .onSuccess { comments = it }
-            .onFailure { onMessage(socialError(it, en)) }
+        if (isDemoPost(post.id)) {
+            comments = DemoCommunity.commentsOf(post.id, en)
+        } else {
+            runCatching { api.socialComments(post.id) }
+                .onSuccess { comments = it }
+                .onFailure { onMessage(socialError(it, en)) }
+        }
         loading = false
     }
 
     fun send() {
         val body = text.trim()
         if (body.isEmpty() || sending) return
+        if (isDemoPost(post.id)) { onMessage(demoNotice(en)); return }
         requireTerms {
             sending = true
             scope.launch {
@@ -689,9 +695,12 @@ private fun CommentsSheet(
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (c.mine) "${c.author} (${if (en) "you" else "sen"})" else c.author, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f).clickable { onOpenProfile(c.authorId) }, maxLines = 1)
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (c.mine) "${argentAiName(c.authorId, c.author)} (${if (en) "you" else "sen"})" else argentAiName(c.authorId, c.author), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.clickable { onOpenProfile(c.authorId) }, maxLines = 1)
+                                    if (isDemoUser(c.authorId)) DemoChip(en)
+                                }
                                 Text(fmt(c.createdAt, lang), color = Muted, fontSize = 10.sp)
-                                Box {
+                                if (!isDemoComment(c.id)) Box {
                                     TextButton(onClick = { menu = true }) { Text("⋯", color = Muted) }
                                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                         if (!c.mine) {
@@ -744,9 +753,13 @@ private fun LikersSheet(api: ArgentApi, post: SocialPostDto, en: Boolean, onClos
     var failed by remember(post.id) { mutableStateOf(false) }
 
     LaunchedEffect(post.id) {
-        runCatching { api.socialPostLikes(post.id, 0, FEED_PAGE + 10) }
-            .onSuccess { users = it; canMore = it.size >= FEED_PAGE + 10 }
-            .onFailure { failed = true; onMessage(socialError(it, en)) }
+        if (isDemoPost(post.id)) {
+            users = DemoCommunity.likersOf(post.id)
+        } else {
+            runCatching { api.socialPostLikes(post.id, 0, FEED_PAGE + 10) }
+                .onSuccess { users = it; canMore = it.size >= FEED_PAGE + 10 }
+                .onFailure { failed = true; onMessage(socialError(it, en)) }
+        }
         loading = false
     }
 
@@ -764,11 +777,12 @@ private fun LikersSheet(api: ArgentApi, post: SocialPostDto, en: Boolean, onClos
                 items(users, key = { it.userId }) { u ->
                     Card(Modifier.fillMaxWidth().clickable { onOpenProfile(u.userId) }, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(Line), contentAlignment = Alignment.Center) {
-                                Text(u.name.firstOrNull()?.uppercase() ?: "?", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            }
+                            UserAvatar(u.userId, u.name, 34.dp, 14.sp)
                             Column(Modifier.weight(1f)) {
-                                Text(if (u.isMe) "${u.name} (${if (en) "you" else "sen"})" else u.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (u.isMe) "${argentAiName(u.userId, u.name)} (${if (en) "you" else "sen"})" else argentAiName(u.userId, u.name), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    if (isDemoUser(u.userId)) DemoChip(en)
+                                }
                             }
                         }
                     }

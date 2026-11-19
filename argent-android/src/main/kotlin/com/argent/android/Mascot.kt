@@ -208,7 +208,16 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
         var dragging by remember { mutableStateOf(false) }
         var happyUntil by remember { mutableStateOf(0L) }
         var happy by remember { mutableStateOf(false) }
-        var bubbleText by remember { mutableStateOf<String?>(null) }
+        var greetingVisible by remember { mutableStateOf(false) }
+        // Text is derived from the current language so it always matches the selected language.
+        val bubbleText: String? =
+            if (!greetingVisible) {
+                null
+            } else if (english) {
+                "Hi! I'm ARGENT AI. Tap me to chat, drag me anywhere."
+            } else {
+                "Merhaba! Ben ARGENT AI. Dokun, konuşalım; sürükleyip istediğin yere taşı."
+            }
 
         LaunchedEffect(happyUntil) {
             if (happyUntil > 0L) {
@@ -221,16 +230,11 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
         LaunchedEffect(Unit) {
             if (!MascotPrefs.introShown) {
                 delay(1_200)
-                bubbleText =
-                    if (english) {
-                        "Hi! I'm ARGENT AI. Tap me to chat, drag me anywhere."
-                    } else {
-                        "Merhaba! Ben ARGENT AI. Dokun, konuşalım; sürükleyip istediğin yere taşı."
-                    }
+                greetingVisible = true
                 happyUntil = System.currentTimeMillis() + 1_500
                 if (MascotPrefs.soundOn) MascotSound.play(MascotSound.Kind.HELLO)
-                delay(5_500)
-                bubbleText = null
+                delay(15_000)
+                greetingVisible = false
                 MascotPrefs.markIntroShown(context)
             }
         }
@@ -268,7 +272,7 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
                 }
                 .pointerInput(maxX, maxY) {
                     detectTapGestures(onTap = {
-                        bubbleText = null
+                        greetingVisible = false
                         happyUntil = System.currentTimeMillis() + 900
                         if (MascotPrefs.soundOn) MascotSound.play(MascotSound.Kind.TAP)
                         onOpenAssistant()
@@ -278,7 +282,7 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
                     detectDragGestures(
                         onDragStart = {
                             dragging = true
-                            bubbleText = null
+                            greetingVisible = false
                             if (MascotPrefs.soundOn) MascotSound.play(MascotSound.Kind.PICK_UP)
                         },
                         onDragEnd = {

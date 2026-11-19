@@ -52,6 +52,7 @@ internal fun leagueColor(league: String): Color = when (league) {
     "Platinum" -> Color(0xFF6EC6D9)
     "Diamond" -> Color(0xFF7AA2FF)
     "Master" -> Color(0xFFD16BFF)
+    "Elite" -> Color(0xFFFF4D7A)
     else -> Color(0xFFC07A3E)
 }
 
@@ -64,7 +65,7 @@ internal fun ProfilePage(api: ArgentApi, onMessage: (String) -> Unit, onNavigate
     // so it is refreshed while the page is open to keep XP, streak and badges in step with what the user just did.
     LaunchedEffect(en) {
         while (true) {
-            runCatching { api.profile(en) }
+            runCatching { api.profile(en).forArgentAi(en) }
                 .onSuccess {
                     profile = it
                     failed = false
@@ -128,8 +129,8 @@ internal fun ProfilePage(api: ArgentApi, onMessage: (String) -> Unit, onNavigate
         }
         item(key = "xp-sources") {
             Text(
-                if (en) "XP: +5 per trade · +50 per lesson · +100 per contest · +150 top 10 · +150 podium · +10 per active day"
-                else "XP: işlem başına +5 · ders başına +50 · yarışma başına +100 · ilk 10 +150 · podyum +150 · aktif gün başına +10",
+                if (en) "XP: +5 per trade · +10 per profitable close (max 100) · +50 per lesson · +100 per contest · +150 top 10 · +150 podium · +10 per active day · +5 per best-streak day (max 60)"
+                else "XP: işlem başına +5 · kârlı kapanış başına +10 (en çok 100) · ders başına +50 · yarışma başına +100 · ilk 10 +150 · podyum +150 · aktif gün başına +10 · en iyi seri günü başına +5 (en çok 60)",
                 color = Muted, fontSize = 10.sp, lineHeight = 13.sp,
             )
         }
@@ -160,7 +161,7 @@ private fun OwnSocialSection(api: ArgentApi, userId: String, en: Boolean, onMess
     var openUser by remember(userId) { mutableStateOf<String?>(null) }
     LaunchedEffect(userId, en) {
         while (true) {
-            runCatching { api.socialProfile(userId, en) }.onSuccess { social = it }
+            runCatching { api.socialProfile(userId, en) }.onSuccess { social = it.forArgentAi(en) }
             delay(15_000)
         }
     }
@@ -187,12 +188,14 @@ private fun ProfileHeader(p: ProfileDto, en: Boolean) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(64.dp).clip(CircleShape).background(color.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
-                    Text(p.displayName.trim().take(1).uppercase().ifBlank { "A" }, color = color, fontWeight = FontWeight.Bold, fontSize = 28.sp)
-                }
+                UserAvatar(p.userId, p.displayName, 64.dp, 28.sp)
                 Column {
                     Text(p.displayName, color = AppText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Text(p.email, color = Muted, fontSize = 11.sp)
+                    // Administrator only: the account id to paste into ARGENT_AI_USER_ID (ArgentAiIdentity.kt).
+                    if (p.role == "ADMIN") androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text("ID: ${p.userId}", color = Muted, fontSize = 9.sp)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(p.league.uppercase(), color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         if (p.role == "ADMIN") Text(if (en) "ADMIN" else "YÖNETİCİ", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -218,6 +221,7 @@ private fun ProfileHeader(p: ProfileDto, en: Boolean) {
 internal fun badgeTierColor(tier: String): Color = when (tier) {
     "gold" -> Color(0xFFE0B22F)
     "silver" -> Color(0xFFB8C2CC)
+    "elite" -> Color(0xFFFF4D7A)
     else -> Color(0xFFC07A3E)
 }
 

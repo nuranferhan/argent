@@ -36,7 +36,11 @@ class AssistantOrderDraftService {
                 Regex("(?<![A-Z0-9])${Regex.escape(i.symbol)}(?![A-Z0-9])").containsMatchIn(normalized) ||
                     (i.symbol == "BTCUSDT" && Regex("(?<![A-Z0-9])BTC(?![A-Z0-9])").containsMatchIn(normalized)) ||
                     (i.symbol == "ETHUSDT" && Regex("(?<![A-Z0-9])ETH(?![A-Z0-9])").containsMatchIn(normalized)) ||
-                    (i.symbol == "SOLUSDT" && Regex("(?<![A-Z0-9])SOL(?![A-Z0-9])").containsMatchIn(normalized))
+                    (i.symbol == "SOLUSDT" && Regex("(?<![A-Z0-9])SOL(?![A-Z0-9])").containsMatchIn(normalized)) ||
+                    (
+                        i.quoteAsset == "USDT" &&
+                            Regex("(?<![A-Z0-9])${Regex.escape(i.baseAsset)}(?![A-Z0-9])").containsMatchIn(normalized)
+                    )
             } ?: throw IllegalArgumentException("Sembolü tanıyamadım. Desteklenenler: ${Instruments.all.joinToString { it.symbol }}")
         val amountMatch =
             Regex("(?<!\\d)(\\d+(?:\\.\\d+)?)\\s*(USDT|USD|TRY|TL)").find(normalized)

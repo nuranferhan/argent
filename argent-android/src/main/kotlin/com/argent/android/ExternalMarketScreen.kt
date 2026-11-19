@@ -104,7 +104,8 @@ internal fun ExternalMarketSection(
                         api.instruments().filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol }
                     }.getOrDefault(symbols)
                 if (selected !in symbols) symbols.firstOrNull()?.let { selected = it }
-                val quoteResults = symbols.map { s -> async { runCatching { api.nasdaqQuote(s) } } }.awaitAll()
+                val quoteResults =
+                    symbols.chunked(8).flatMap { chunk -> chunk.map { s -> async { runCatching { api.nasdaqQuote(s) } } }.awaitAll() }
                 quotes = quoteResults.mapNotNull { it.getOrNull()?.let { q -> q.symbol to q } }.toMap().ifEmpty { quotes }
                 feedError = quoteResults.firstNotNullOfOrNull { it.exceptionOrNull()?.let { e -> userMessage(e) } }
             }

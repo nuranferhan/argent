@@ -23,7 +23,9 @@ import io.ktor.server.routing.get
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -185,7 +187,7 @@ internal fun Route.marketReadRoutes(
         call.respondTextWriter(contentType = ContentType.Text.EventStream) {
             val job =
                 CoroutineScope(currentCoroutineContext()).launch {
-                    market.tickers.collect { t ->
+                    market.tickers.buffer(capacity = 512, onBufferOverflow = BufferOverflow.DROP_OLDEST).collect { t ->
                         write("data: ${json.encodeToString(TickerUpdate.serializer(), t)}\n\n")
                         flush()
                     }

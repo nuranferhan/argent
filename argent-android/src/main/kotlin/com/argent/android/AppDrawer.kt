@@ -48,10 +48,10 @@ internal fun ArgentDrawerContent(
                 label = {
                     Column {
                         Text(if (language == "en") "Profile" else "Profil", fontWeight = FontWeight.Bold)
-                        Text("${me.displayName} · ${me.tenantRole}", color = Muted)
+                        Text("${argentAiName(me.userId, me.displayName)} · ${me.tenantRole}", color = Muted)
                     }
                 },
-                icon = { Text("👤") },
+                icon = { UserAvatar(me.userId, argentAiName(me.userId, me.displayName), 32.dp) },
                 selected = selectedMenu == MenuDestination.PROFILE,
                 onClick = { onPhaseFour(MenuDestination.PROFILE) },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

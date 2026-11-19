@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -115,8 +113,8 @@ private fun UserProfileContent(
     var busy by remember(userId) { mutableStateOf(false) }
 
     LaunchedEffect(userId, reload) {
-        runCatching { api.socialProfile(userId, en) }
-            .onSuccess { profile = it; failed = false }
+        runCatching { DemoCommunity.profile(userId, en) ?: api.socialProfile(userId, en) }
+            .onSuccess { profile = it.forArgentAi(en); failed = false }
             .onFailure { failed = true; if (profile == null) onMessage(socialError(it, en)) }
     }
 
@@ -125,7 +123,7 @@ private fun UserProfileContent(
             if (canGoBack) TextButton(onClick = onBack) { Text("‹ " + (if (en) "Back" else "Geri"), color = Gold) }
             Box(Modifier.weight(1f))
             val p = profile
-            if (p != null && !p.isMe) {
+            if (p != null && !p.isMe && !isLocalOnlyUser(p.userId)) {
                 Box {
                     TextButton(onClick = { menu = true }) { Text("⋯", fontSize = 20.sp, color = Muted) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -149,7 +147,15 @@ private fun UserProfileContent(
 
         SocialProfileHeader(p, en)
 
-        if (!p.isMe) {
+        if (isDemoUser(p.userId)) {
+            Text(
+                if (en) "Demo account: an example profile, not a real person. Following, reporting and blocking are disabled."
+                else "Örnek hesap: gerçek bir kişi değildir, örnek profildir. Takip, bildirme ve engelleme kapalıdır.",
+                color = Muted, fontSize = 11.sp,
+            )
+        }
+
+        if (!p.isMe && !isLocalOnlyUser(p.userId)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (p.following) {
                     OutlinedButton(enabled = !busy, onClick = {
@@ -246,11 +252,12 @@ internal fun SocialProfileHeader(p: SocialProfileDto, en: Boolean) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(60.dp).clip(CircleShape).background(color.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
-                    Text(p.displayName.trim().take(1).uppercase().ifBlank { "A" }, color = color, fontWeight = FontWeight.Bold, fontSize = 26.sp)
-                }
+                UserAvatar(p.userId, p.displayName, 60.dp, 26.sp)
                 Column(Modifier.weight(1f)) {
-                    Text(if (p.isMe) "${p.displayName} (${if (en) "you" else "sen"})" else p.displayName, color = AppText, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (p.isMe) "${p.displayName} (${if (en) "you" else "sen"})" else p.displayName, color = AppText, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        if (isDemoUser(p.userId)) DemoChip(en)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${if (en) "Level" else "Seviye"} ${p.level}", color = AppText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text(p.league.uppercase(), color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -280,7 +287,7 @@ internal fun SocialCountsRow(p: SocialProfileDto, selected: SocialSection?, en: 
             Triple(SocialSection.POSTS, if (en) "Posts" else "Gönderi", p.posts),
             Triple(SocialSection.FOLLOWERS, if (en) "Followers" else "Takipçi", p.followers),
             Triple(SocialSection.FOLLOWING, if (en) "Following" else "Takip", p.followingCount),
-        )
+        ).filter { (section, _, _) -> !(isArgentAi(p.userId) && section != SocialSection.POSTS) } // ARGENT AI: no followers / following shown
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (section, label, value) ->
             val active = selected == section
@@ -386,11 +393,14 @@ internal fun FollowListColumn(
     var menuFor by remember(ownerId, followers) { mutableStateOf<String?>(null) }
     var reportUser by remember(ownerId, followers) { mutableStateOf<SocialUserDto?>(null) }
 
+    // The administrator's followers / following are never listed.
+    if (isArgentAi(ownerId)) return
+
     suspend fun page(offset: Int) = if (followers) api.socialFollowers(ownerId, offset, LIST_PAGE) else api.socialFollowing(ownerId, offset, LIST_PAGE)
 
     LaunchedEffect(ownerId, followers) {
         loading = true
-        runCatching { page(0) }
+        runCatching { if (isDemoUser(ownerId)) DemoCommunity.followList(ownerId, followers) else page(0) }
             .onSuccess { users = it; canMore = it.size >= LIST_PAGE }
             .onFailure { onMessage(socialError(it, en)) }
         loading = false
@@ -415,14 +425,13 @@ internal fun FollowListColumn(
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(leagueColor(user.league).copy(alpha = .25f)), contentAlignment = Alignment.Center) {
-                        Text(user.name.firstOrNull()?.uppercase() ?: "?", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = leagueColor(user.league))
-                    }
+                    UserAvatar(user.userId, user.name, 34.dp, 14.sp)
                     Column(Modifier.weight(1f)) {
-                        Text(if (user.isMe) "${user.name} (${if (en) "you" else "sen"})" else user.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(if (user.isMe) "${argentAiName(user.userId, user.name)} (${if (en) "you" else "sen"})" else argentAiName(user.userId, user.name), fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text("${if (en) "Level" else "Seviye"} ${user.level} · ${user.league}", color = leagueColor(user.league), fontSize = 10.sp, maxLines = 1)
                     }
-                    if (!user.isMe) {
+                    if (isDemoUser(user.userId)) DemoChip(en)
+                    if (!user.isMe && !isLocalOnlyUser(user.userId)) {
                         val want = !user.following
                         OutlinedButton(onClick = {
                             users = users.map { if (it.userId == user.userId) it.copy(following = want) else it }
@@ -492,8 +501,13 @@ internal fun UserPostsColumn(api: ArgentApi, ownerId: String, en: Boolean, onMes
 
     LaunchedEffect(ownerId) {
         loading = true
-        runCatching { api.socialUserPosts(ownerId, null, POSTS_PAGE) }
-            .onSuccess { posts = it; canMore = it.size >= POSTS_PAGE }
+        runCatching { if (isLocalOnlyUser(ownerId)) emptyList() else api.socialUserPosts(ownerId, null, POSTS_PAGE) }
+            .onSuccess {
+                val local = DemoCommunity.postsOf(ownerId, en)
+                val known = it.map { p -> p.id }.toSet()
+                posts = (it + local.filter { p -> p.id !in known }).sortedByDescending { p -> p.createdAt }
+                canMore = it.size >= POSTS_PAGE
+            }
             .onFailure { onMessage(socialError(it, en)) }
         loading = false
     }
@@ -515,7 +529,7 @@ internal fun UserPostsColumn(api: ArgentApi, ownerId: String, en: Boolean, onMes
                         Text(fmt(post.createdAt, lang), color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         Text("♥ ${post.likes}", color = Muted, fontSize = 11.sp)
                         Text("💬 ${post.comments}", color = Muted, fontSize = 11.sp)
-                        if (!post.mine) TextButton(onClick = { reportPost = post }) { Text(if (en) "Report" else "Bildir", color = Muted, fontSize = 11.sp) }
+                        if (!post.mine && !isDemoPost(post.id)) TextButton(onClick = { reportPost = post }) { Text(if (en) "Report" else "Bildir", color = Muted, fontSize = 11.sp) }
                     }
                 }
             }

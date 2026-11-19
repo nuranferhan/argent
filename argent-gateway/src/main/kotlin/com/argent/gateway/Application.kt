@@ -68,7 +68,9 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -166,10 +168,23 @@ fun main() {
     val trading = TradingService(engine, ledger, risk, orders, market, prometheus)
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     appScope.launch {
-        market.tickers.collect { update ->
-            runCatching {
-                notificationOutbox.observeWatchlistPrice(update.symbol, java.math.BigDecimal(update.price), System.currentTimeMillis())
-            }.onFailure { log.debug("Watchlist notification evaluation deferred symbol={}", update.symbol, it) }
+        val watchlistObservedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        // This consumer is database-bound. If it ever falls behind, drop the oldest ticks instead of stalling the price
+        // publisher (each tick supersedes the previous one of its symbol, and conditional orders are level-triggered).
+        market.tickers.buffer(capacity = 2048, onBufferOverflow = BufferOverflow.DROP_OLDEST).collect { update ->
+            val observedAt = System.currentTimeMillis()
+            // Watchlist moves are measured against the day baseline: a few seconds per symbol is enough
+            // and keeps the database load flat as the catalog grows.
+            if (observedAt - (watchlistObservedAt[update.symbol] ?: 0L) >= 5_000L) {
+                watchlistObservedAt[update.symbol] = observedAt
+                runCatching {
+                    notificationOutbox.observeWatchlistPrice(
+                        update.symbol,
+                        java.math.BigDecimal(update.price),
+                        observedAt,
+                    )
+                }.onFailure { log.debug("Watchlist notification evaluation deferred symbol={}", update.symbol, it) }
+            }
             runCatching { trading.evaluateConditionalOrders(update.symbol, java.math.BigDecimal(update.price)) }
                 .onFailure { log.warn("Conditional order evaluation deferred symbol={}", update.symbol, it) }
         }

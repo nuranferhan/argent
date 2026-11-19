@@ -89,10 +89,17 @@ internal fun LoginScreen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("ARGENT", color = Gold, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                    Text("Paper Trading Platform · Android", color = Muted)
                 }
             }
-            Text("Emirler dahili sandbox eşleştirmesinde işlenir.", color = Muted, fontSize = 12.sp)
+            Text(
+                if (LocalUiLanguage.current == "en") {
+                    "Simulation only. No real money is traded; prices are simulated. Not investment advice."
+                } else {
+                    "Yalnızca simülasyon. Gerçek para kullanılmaz; fiyatlar simülasyondur. Yatırım tavsiyesi değildir."
+                },
+                color = Muted,
+                fontSize = 12.sp,
+            )
             // The gateway address is fixed at build time; the field exists only in debug builds.
             if (BuildConfig.DEBUG) {
                 Field("Gateway URL", gateway, { gateway = it }, KeyboardType.Uri)

@@ -26,7 +26,9 @@ import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
@@ -47,7 +49,8 @@ internal fun Route.registerMarketSockets(
     webSocket("/ws/ticker") {
         val job =
             launch {
-                market.tickers.collect { t ->
+                // A slow phone must never back-pressure the shared price publisher: drop its oldest ticks instead.
+                market.tickers.buffer(capacity = 512, onBufferOverflow = BufferOverflow.DROP_OLDEST).collect { t ->
                     if (market.lastTicker(t.symbol)?.timestamp == t.timestamp) {
                         send(Frame.Text(json.encodeToString(TickerUpdate.serializer(), t)))
                     }

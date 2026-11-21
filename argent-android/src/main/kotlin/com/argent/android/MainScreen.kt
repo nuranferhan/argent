@@ -197,6 +197,18 @@ internal fun MainScreen(
     // The market stream below lives as long as this screen, so it reads the symbol being watched through this holder.
     val currentSymbol by androidx.compose.runtime.rememberUpdatedState(symbol)
     val chartMax = if (isLowRam) 150 else 600
+    // Fills the technical card from the chart data that is already on the phone, so it never waits for the server.
+    // Server values (when they exist) always replace these locally calculated ones.
+    fun refreshLocalTechnical(sym: String) {
+        if (pricesOwner != sym) return
+        val current = technicalAnalysis
+        if (current != null && !LocalTechnicalAnalysis.isLocal(current)) return
+        val decimals =
+            LocalTechnicalAnalysis.decimalsOf(instruments.firstOrNull { it.symbol == sym }?.tickSize)
+                ?: LocalTechnicalAnalysis.decimalsOf(marketTickers[sym]?.price)
+                ?: 2
+        LocalTechnicalAnalysis.compute(sym, prices.toList(), decimals)?.let { technicalAnalysis = it }
+    }
     LaunchedEffect(me.userId, isGuest) {
         if (!isGuest) {
             api.orderUpdatesFlow().collect { update ->
@@ -240,6 +252,7 @@ internal fun MainScreen(
         while (true) {
             delay(2_000)
             if (pricesOwner == activeSymbol) ChartCache.put(activeSymbol, prices.toList())
+            refreshLocalTechnical(activeSymbol)
         }
     }
     // Warm the cache of the symbols the user is most likely to open next, so their charts appear instantly.
@@ -249,6 +262,7 @@ internal fun MainScreen(
         val index = instruments.indexOfFirst { it.symbol == activeSymbol }
         val neighbours = if (index >= 0) listOf(index + 1, index - 1, index + 2, index - 2).mapNotNull { instruments.getOrNull(it)?.symbol } else emptyList()
         (neighbours + instruments.take(6).map { it.symbol }).distinct().filter { it != activeSymbol }.take(8).forEach { other ->
+            launch { TechnicalAnalysisCache.prefetch(api, other) }
             ChartPrefetch.history(api, other, chartMax)
         }
     }
@@ -259,6 +273,7 @@ internal fun MainScreen(
             prices.addAll(ChartCache.get(activeSymbol))
             pricesOwner = activeSymbol
         }
+        refreshLocalTechnical(activeSymbol)
         ticker = marketTickers[activeSymbol]?.takeIf { it.symbol == activeSymbol }
         launch {
             runCatching {
@@ -266,6 +281,7 @@ internal fun MainScreen(
                 if (history.isNotEmpty() && isActive && pricesOwner == activeSymbol) {
                     prices.mergeHistory(history, chartMax)
                     ChartCache.put(activeSymbol, prices.toList())
+                    refreshLocalTechnical(activeSymbol)
                 }
             }
         }
@@ -310,7 +326,6 @@ internal fun MainScreen(
         }
     }
     LaunchedEffect(activeSymbol, refreshSeconds) {
-        technicalAnalysis = null
         launch { api.orderBookFlow(activeSymbol).collect { book = it } }
         while (true) {
             // Price, order book and technical analysis load side by side, so a slow analysis never delays the price.
@@ -329,9 +344,23 @@ internal fun MainScreen(
                     }
                 }
                 launch { runCatching { val b = api.orderBook(activeSymbol); if (isActive) book = b } }
-                launch { runCatching { val t = api.technicalAnalysis(activeSymbol); if (isActive) technicalAnalysis = t } }
             }
             delay(refreshSeconds * 1_000L)
+        }
+    }
+    // Technical view: show the cached / locally calculated values immediately, then refresh from the server on its
+    // own schedule, so a slow analysis request never delays (or blanks) the card or the price and order book polls.
+    LaunchedEffect(activeSymbol, refreshSeconds) {
+        technicalAnalysis = TechnicalAnalysisCache.get(activeSymbol)
+        refreshLocalTechnical(activeSymbol)
+        while (true) {
+            runCatching { api.technicalAnalysis(activeSymbol) }.onSuccess { fresh ->
+                if (isActive && fresh.symbol == activeSymbol) {
+                    TechnicalAnalysisCache.put(activeSymbol, fresh)
+                    if (TechnicalAnalysisCache.shouldReplace(technicalAnalysis, fresh)) technicalAnalysis = fresh
+                }
+            }
+            delay(maxOf(refreshSeconds, 3) * 1_000L)
         }
     }
     LaunchedEffect(activeSymbol, marketRefreshSeconds) {

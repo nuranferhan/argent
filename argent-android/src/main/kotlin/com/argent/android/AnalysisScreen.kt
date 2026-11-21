@@ -149,7 +149,8 @@ internal fun AnalysisPage(
     val chartPoints = remember { mutableStateListOf<Float>() }
     LaunchedEffect(symbol) {
         if (symbol.isBlank()) return@LaunchedEffect
-        analysis = null
+        // Show the last known values of this symbol at once (cache) instead of an empty card while the server answers.
+        analysis = TechnicalAnalysisCache.get(symbol)
         analysisFailed = false
         chartPoints.clear()
         while (true) {
@@ -157,7 +158,11 @@ internal fun AnalysisPage(
             runCatching { api.history(requested).filter { it.symbol.isBlank() || it.symbol == requested }.takeLast(300).mapNotNull { it.price.toFloatOrNull() } }
                 .onSuccess { points -> if (isActive && requested == symbol) { chartPoints.clear(); chartPoints.addAll(points) } }
             runCatching { api.technicalAnalysis(symbol) }
-                .onSuccess { analysis = it; analysisFailed = false }
+                .onSuccess {
+                    TechnicalAnalysisCache.put(it.symbol, it)
+                    if (it.symbol == symbol && TechnicalAnalysisCache.shouldReplace(analysis, it)) analysis = it
+                    analysisFailed = false
+                }
                 .onFailure { analysisFailed = true }
             delay(3_000)
         }

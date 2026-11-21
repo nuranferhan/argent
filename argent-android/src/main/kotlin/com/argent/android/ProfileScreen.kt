@@ -46,14 +46,18 @@ import com.argent.client.core.SocialProfileDto
 import com.argent.client.core.profile
 import com.argent.client.core.socialProfile
 
-internal fun leagueColor(league: String): Color = when (league) {
-    "Silver" -> Color(0xFFB8C2CC)
-    "Gold" -> Color(0xFFE0B22F)
-    "Platinum" -> Color(0xFF6EC6D9)
-    "Diamond" -> Color(0xFF7AA2FF)
-    "Master" -> Color(0xFFD16BFF)
-    "Elite" -> Color(0xFFFF4D7A)
-    else -> Color(0xFFC07A3E)
+internal fun leagueColor(league: String): Color {
+    // On the light theme the pale league colours were almost invisible on white cards, so darker shades are used there.
+    val light = IsLightTheme
+    return when (league) {
+        "Silver" -> if (light) Color(0xFF5B6773) else Color(0xFFB8C2CC)
+        "Gold" -> if (light) Color(0xFF8A6500) else Color(0xFFE0B22F)
+        "Platinum" -> if (light) Color(0xFF0E7490) else Color(0xFF6EC6D9)
+        "Diamond" -> if (light) Color(0xFF2F5BD8) else Color(0xFF7AA2FF)
+        "Master" -> if (light) Color(0xFF9333B8) else Color(0xFFD16BFF)
+        "Elite" -> if (light) Color(0xFFC21B4B) else Color(0xFFFF4D7A)
+        else -> if (light) Color(0xFF9A5A24) else Color(0xFFC07A3E)
+    }
 }
 
 @Composable
@@ -141,7 +145,7 @@ internal fun ProfilePage(api: ArgentApi, onMessage: (String) -> Unit, onNavigate
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("#${h.rank}", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.width(44.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(h.name, color = AppText, fontSize = 13.sp)
+                            Text(contestDisplayName(h.name, "NONE", en), color = AppText, fontSize = 13.sp)
                             Text("${h.participants} ${if (en) "participants" else "katılımcı"}", color = Muted, fontSize = 11.sp)
                         }
                         val r = h.returnPercent.toDoubleOrNull() ?: 0.0

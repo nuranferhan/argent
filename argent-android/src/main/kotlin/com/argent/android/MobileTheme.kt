@@ -66,3 +66,6 @@ internal val Green: Color get() = MobilePaletteHolder.current.green
 internal val Red: Color get() = MobilePaletteHolder.current.red
 internal val Muted: Color get() = MobilePaletteHolder.current.muted
 internal val AppText: Color get() = MobilePaletteHolder.current.text
+
+/** True while the light palette is active (same test the Text wrapper above uses). */
+internal val IsLightTheme: Boolean get() = MobilePaletteHolder.current.ink == Color(0xFFF3F5F8)

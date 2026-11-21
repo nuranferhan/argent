@@ -183,6 +183,7 @@ private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder:
                     guest = false
                 }, onLogout = {
                     AssistantSessions.clearAll()
+                    MascotSession.reset()
                     if (guest) guest = false else me = null
                 }, dark = dark, fontScale = scale, refreshSeconds = refresh, marketRefreshSeconds = marketRefresh, onSettingsPreview = {
                         d,
@@ -226,6 +227,7 @@ private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder:
                         language = language,
                         onSignOut = {
                             api.clearSession()
+                            MascotSession.reset()
                             me = null
                         },
                         content = mainContent,

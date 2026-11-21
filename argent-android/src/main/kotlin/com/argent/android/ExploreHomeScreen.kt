@@ -126,7 +126,7 @@ internal fun ExploreHomePage(
             item {
                 HomeCard(onClick = { onNavigate(MenuDestination.COMMUNITY) }) {
                     Text(if (en) "Active contest" else "Aktif yarışma", color = Gold, fontWeight = FontWeight.Bold)
-                    Text(c.name, fontWeight = FontWeight.SemiBold)
+                    Text(c.displayName(en), fontWeight = FontWeight.SemiBold)
                     Text(
                         remainingLabel(c.endsAt - System.currentTimeMillis(), en) + (if (en) " left" else " kaldı") + " · ${c.participants} " + (if (en) "participants" else "katılımcı"),
                         color = Muted, fontSize = 12.sp,

@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.SocialBlockedUserDto
+import com.argent.client.core.MeResponse
 import com.argent.client.core.SocialCommentDto
 import com.argent.client.core.SocialPostDto
 import com.argent.client.core.SocialReportItemDto
@@ -60,6 +62,7 @@ import com.argent.client.core.deleteSocialComment
 import com.argent.client.core.deleteSocialPost
 import com.argent.client.core.followUser
 import com.argent.client.core.likeSocialPost
+import com.argent.client.core.me
 import com.argent.client.core.reportSocial
 import com.argent.client.core.resolveSocialReport
 import com.argent.client.core.socialComments
@@ -126,6 +129,7 @@ internal fun ArgentAiFeed(api: ArgentApi, isAdmin: Boolean, onMessage: (String) 
     val en = LocalUiLanguage.current == "en"
     val lang = if (en) "en" else "tr"
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var mode by remember { mutableStateOf(FeedMode.NEW) }
     var symbolFilter by remember { mutableStateOf<String?>(null) }
     var posts by remember { mutableStateOf(emptyList<SocialPostDto>()) }
@@ -149,6 +153,8 @@ internal fun ArgentAiFeed(api: ArgentApi, isAdmin: Boolean, onMessage: (String) 
     }
     LaunchedEffect(mode, symbolFilter, refreshKey) {
         loading = true
+        // The player's own likes/comments on the example posts are stored per user on the device.
+        if (!DemoInteractions.isLoaded) runCatching { api.me() }.onSuccess { DemoInteractions.load(context, it.userId) }
         runCatching {
             when (mode) {
                 FeedMode.NEW, FeedMode.FOLLOWING, FeedMode.POPULAR -> {
@@ -201,7 +207,12 @@ internal fun ArgentAiFeed(api: ArgentApi, isAdmin: Boolean, onMessage: (String) 
     }
 
     fun toggleLike(post: SocialPostDto) {
-        if (isDemoPost(post.id)) { onMessage(demoNotice(en)); return }
+        if (isDemoPost(post.id)) {
+            // Example posts live on the device only, so the like is kept on the device too.
+            val want = DemoInteractions.toggleLike(context, post.id)
+            posts = posts.map { if (it.id == post.id) it.copy(liked = want, likes = (it.likes + if (want) 1 else -1).coerceAtLeast(0)) else it }
+            return
+        }
         val want = !post.liked
         posts = posts.map { if (it.id == post.id) it.copy(liked = want, likes = (it.likes + if (want) 1 else -1).coerceAtLeast(0)) else it }
         scope.launch {
@@ -652,6 +663,8 @@ private fun CommentsSheet(
     onMessage: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var meUser by remember { mutableStateOf<MeResponse?>(null) }
     var comments by remember(post.id) { mutableStateOf(emptyList<SocialCommentDto>()) }
     var loading by remember(post.id) { mutableStateOf(true) }
     var text by remember(post.id) { mutableStateOf("") }
@@ -659,7 +672,8 @@ private fun CommentsSheet(
 
     LaunchedEffect(post.id) {
         if (isDemoPost(post.id)) {
-            comments = DemoCommunity.commentsOf(post.id, en)
+            runCatching { api.me() }.onSuccess { meUser = it; DemoInteractions.load(context, it.userId) }
+            comments = DemoCommunity.commentsOf(post.id, en) + DemoInteractions.commentsFor(post.id)
         } else {
             runCatching { api.socialComments(post.id) }
                 .onSuccess { comments = it }
@@ -671,7 +685,15 @@ private fun CommentsSheet(
     fun send() {
         val body = text.trim()
         if (body.isEmpty() || sending) return
-        if (isDemoPost(post.id)) { onMessage(demoNotice(en)); return }
+        if (isDemoPost(post.id)) {
+            // Example accounts cannot answer, but the comment is kept on the device like any other reaction.
+            requireTerms {
+                comments = comments + DemoInteractions.addComment(context, post.id, body, meUser)
+                text = ""
+                onCountChange(1)
+            }
+            return
+        }
         requireTerms {
             sending = true
             scope.launch {
@@ -700,7 +722,7 @@ private fun CommentsSheet(
                                     if (isDemoUser(c.authorId)) DemoChip(en)
                                 }
                                 Text(fmt(c.createdAt, lang), color = Muted, fontSize = 10.sp)
-                                if (!isDemoComment(c.id)) Box {
+                                if (!isDemoComment(c.id) || DemoInteractions.isMine(c.id)) Box {
                                     TextButton(onClick = { menu = true }) { Text("⋯", color = Muted) }
                                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                         if (!c.mine) {
@@ -712,10 +734,16 @@ private fun CommentsSheet(
                                                 text = { Text(if (en) "Delete" else "Sil", color = Red) },
                                                 onClick = {
                                                     menu = false
-                                                    scope.launch {
-                                                        runCatching { api.deleteSocialComment(c.id) }
-                                                            .onSuccess { comments = comments.filter { it.id != c.id }; onCountChange(-1) }
-                                                            .onFailure { onMessage(socialError(it, en)) }
+                                                    if (DemoInteractions.isMine(c.id)) {
+                                                        DemoInteractions.deleteComment(context, c.id)
+                                                        comments = comments.filter { it.id != c.id }
+                                                        onCountChange(-1)
+                                                    } else {
+                                                        scope.launch {
+                                                            runCatching { api.deleteSocialComment(c.id) }
+                                                                .onSuccess { comments = comments.filter { it.id != c.id }; onCountChange(-1) }
+                                                                .onFailure { onMessage(socialError(it, en)) }
+                                                        }
                                                     }
                                                 },
                                             )

@@ -199,7 +199,7 @@ internal object DemoCommunity {
     private fun leagueOf(xp: Long): String = if (xp >= 1_500L) "Gold" else if (xp >= 500L) "Silver" else "Bronze"
 
     private fun toDto(p: DemoPost, now: Long, en: Boolean): SocialPostDto =
-        SocialPostDto(
+        DemoInteractions.decorate(SocialPostDto(
             id = p.id,
             authorId = authorOf(p.authorId),
             author = nameOf(p.authorId),
@@ -211,7 +211,7 @@ internal object DemoCommunity {
             liked = false,
             following = false,
             mine = false,
-        )
+        ))
 
     /** Adds the example posts to the first page of the "all" feed (newest first, or most liked first). */
     fun mergeFeed(page: List<SocialPostDto>, popular: Boolean, symbol: String?, en: Boolean): List<SocialPostDto> {
@@ -285,24 +285,31 @@ internal object DemoCommunity {
         )
     }
 
-    /** Demo accounts are shown in every public contest that has started; invitation-only contests never include them. */
+    /** Demo accounts are shown in every public contest (from the moment it opens); invitation-only contests never include them. */
     fun appliesTo(contest: com.argent.client.core.ContestDto): Boolean = DEMO_COMMUNITY_ENABLED && !contest.privateContest
 
     /**
      * Local adjustments of a contest ranking: the administrator is removed (admins never rank) and the five demo
      * accounts are added with their own fixed, low returns. Ranks and the summary numbers are recalculated.
      */
-    fun adjust(board: ContestLeaderboardDto, now: Long): ContestLeaderboardDto {
+    fun adjust(board: ContestLeaderboardDto, now: Long, me: com.argent.client.core.MeResponse? = null): ContestLeaderboardDto {
         val removedAdmin = board.entries.count { isArgentAi(it.userId) }
         val real = board.entries.filterNot { isArgentAi(it.userId) }
         val contest = board.contest
-        val addDemos = appliesTo(contest) && now >= contest.startsAt
-        if (removedAdmin == 0 && !addDemos) return board
+        val started = now >= contest.startsAt
+        // The example players take part in every public contest. Before the start everybody is listed at 0%;
+        // once it has started they carry their own fixed returns.
+        val addDemos = appliesTo(contest)
+        // A contest that has not started has no server ranking yet; show the player who already joined so that the
+        // name is visible straight away (the server adds everybody once the contest starts).
+        val addSelf = !started && contest.joined && me != null && me.role != "ADMIN" && real.none { it.isMe }
+        if (removedAdmin == 0 && !addDemos && !addSelf) return board
         val demos =
             if (addDemos) {
                 demoUsers.map { u ->
                     ContestEntryDto(
-                        rank = 0, participant = u.name, returnPercent = "%.4f".format(java.util.Locale.US, u.fixedReturn),
+                        rank = 0, participant = u.name,
+                        returnPercent = if (started) "%.4f".format(java.util.Locale.US, u.fixedReturn) else "0.0000",
                         joinedAt = contest.startsAt - 3_600_000L, isMe = false, level = levelOf(u.xp), league = leagueOf(u.xp),
                         badges = ArgentAiBadgeCatalog.filter { it.code in u.badgeCodes }.map { it.icon }.takeLast(3), userId = u.id,
                     )
@@ -310,7 +317,13 @@ internal object DemoCommunity {
             } else {
                 emptyList()
             }
-        val ranked = (real + demos).sortedByDescending { it.returnPercent.toDoubleOrNull() ?: Double.NEGATIVE_INFINITY }
+        val self =
+            if (addSelf && me != null) {
+                listOf(ContestEntryDto(rank = 0, participant = me.displayName, returnPercent = "0.0000", joinedAt = now, isMe = true, userId = me.userId))
+            } else {
+                emptyList()
+            }
+        val ranked = (real + demos + self).sortedByDescending { it.returnPercent.toDoubleOrNull() ?: Double.NEGATIVE_INFINITY }
             .mapIndexed { i, e -> e.copy(rank = i + 1) }
         val values = ranked.mapNotNull { it.returnPercent.toDoubleOrNull() }.sorted()
         fun f(v: Double?) = if (v == null) "0" else "%.4f".format(java.util.Locale.US, v)

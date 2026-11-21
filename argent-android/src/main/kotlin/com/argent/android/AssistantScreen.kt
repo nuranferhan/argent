@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.argent.client.core.ArgentApi
+import com.argent.client.core.AssistantAnswerDto
 import com.argent.client.core.AssistantUiMessage
 import com.argent.client.core.AssistantViewModel
 import com.argent.client.core.AssistantQuotaDto
@@ -48,7 +49,10 @@ import com.argent.client.core.assistantQuota
 import com.argent.client.core.setAssistantConsent
 import com.argent.client.core.confirmAssistantOrderDraft
 import com.argent.client.core.createAssistantOrderDraft
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 internal sealed interface AssistantBlock {
@@ -73,6 +77,46 @@ internal object AssistantSessions {
     fun clearAll() {
         byUser.clear()
     }
+}
+
+/** The gateway itself gives up on the AI provider after ~40 s, so waiting longer than this only freezes the screen. */
+private const val ASSISTANT_WAIT_MS = 50_000L
+
+/** Wording of the gateway's own "temporary provider problem" answers (it refunds the credit when it sends one). */
+private val assistantTransientMarkers =
+    listOf(
+        "gecikti", "geçici", "erişilemedi", "ulaşılamadı", "bağlanamadı",
+        "took too long", "rate-limited", "unavailable", "could not be reached", "could not connect",
+    )
+
+/**
+ * Asks ARGENT AI with a bounded wait. If the gateway answers with a temporary provider problem (credit already
+ * refunded by the server) the question is sent once more automatically. A request that simply timed out on the
+ * phone is NOT repeated, because the server may still be finishing it and the credit could be spent twice.
+ */
+private suspend fun askAssistantResilient(
+    api: ArgentApi,
+    question: String,
+    symbol: String?,
+    side: String?,
+    type: String?,
+    quantity: String?,
+    price: String?,
+    language: String,
+): AssistantAnswerDto {
+    val first = runCatching { withTimeoutOrNull(ASSISTANT_WAIT_MS) { api.askAssistant(question, symbol, side, type, quantity, price, language) } }
+    first.getOrNull()?.let { return it }
+    val error = first.exceptionOrNull()
+    if (error is CancellationException) throw error
+    if (error == null) {
+        throw IllegalStateException(
+            if (language == "en") "ARGENT AI took too long this time. Please try again in a moment." else "ARGENT AI bu kez çok geç yanıt verdi. Lütfen birazdan tekrar deneyin.",
+        )
+    }
+    val text = error.message.orEmpty().lowercase()
+    if (error !is IllegalStateException || assistantTransientMarkers.none { text.contains(it) }) throw error
+    delay(1_500)
+    return api.askAssistant(question, symbol, side, type, quantity, price, language)
 }
 
 @Composable
@@ -100,6 +144,15 @@ internal fun AssistantScreen(
     var consentBusy by remember { mutableStateOf(false) }
     var consentError by remember { mutableStateOf<String?>(null) }
     var consentDialog by remember { mutableStateOf(false) }
+    // Seconds the current question has been waiting, so a slow answer is visibly "still working", not frozen.
+    var waited by remember { mutableStateOf(0) }
+    LaunchedEffect(busy) {
+        waited = 0
+        while (busy) {
+            delay(1_000)
+            waited++
+        }
+    }
     LaunchedEffect(Unit) {
         AssistantHandoff.prompt?.takeIf { it.isNotBlank() }?.let { prompt = it; AssistantHandoff.prompt = null }
     }
@@ -271,7 +324,9 @@ internal fun AssistantScreen(
                 if (busy) {
                     item {
                         Text(
-                            UiStrings.text(UiTextKey.ASSISTANT_THINKING, language),
+                            UiStrings.text(UiTextKey.ASSISTANT_THINKING, language) +
+                                (if (waited >= 6) " · ${waited} " + (if (language == "en") "s" else "sn") else "") +
+                                (if (waited >= 15) (if (language == "en") " — busy right now, this may take a little longer." else " — yoğunluk var, biraz daha sürebilir.") else ""),
                             color = Muted,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(start = 8.dp, top = 4.dp),
@@ -382,7 +437,8 @@ internal fun AssistantScreen(
                                     }
                             } else {
                                 runCatching {
-                                    api.askAssistant(
+                                    askAssistantResilient(
+                                        api,
                                         question,
                                         symbol,
                                         draftSide,

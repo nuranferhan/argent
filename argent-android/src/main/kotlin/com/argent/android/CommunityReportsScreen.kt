@@ -200,7 +200,7 @@ private fun SocialReportCard(
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${kindLabel(report.kind, en)} · ${report.author.ifBlank { "—" }}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text("${kindLabel(report.kind, en)} · ${report.author.ifBlank { "—" }}", color = AppText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
                 Text(
                     when (report.status) {
                         "OPEN" -> if (en) "OPEN" else "BEKLİYOR"
@@ -211,7 +211,7 @@ private fun SocialReportCard(
                     color = if (open) Gold else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 )
             }
-            if (report.excerpt.isNotBlank()) Text("“${report.excerpt}”", fontSize = 13.sp, maxLines = 4)
+            if (report.excerpt.isNotBlank()) Text("“${report.excerpt}”", color = AppText, fontSize = 13.sp, maxLines = 4)
             Text((if (en) "Reason: " else "Neden: ") + report.reason, color = Muted, fontSize = 12.sp)
             Text(
                 (if (en) "Reported by " else "Bildiren: ") + report.reporter.ifBlank { "—" } + " · " + fmt(report.createdAt, lang),
@@ -238,10 +238,10 @@ private fun ContestReportCard(report: ContestReportDto, en: Boolean, lang: Strin
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(report.contestName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(contestDisplayName(report.contestName, "NONE", en), color = AppText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
                 Text(report.status, color = if (report.status == "OPEN") Gold else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
-            if (report.target.isNotBlank()) Text((if (en) "Participant: " else "Katılımcı: ") + report.target, fontSize = 12.sp)
+            if (report.target.isNotBlank()) Text((if (en) "Participant: " else "Katılımcı: ") + report.target, color = AppText, fontSize = 12.sp)
             Text((if (en) "Reason: " else "Neden: ") + report.reason, color = Muted, fontSize = 12.sp)
             Text(fmt(report.createdAt, lang), color = Muted, fontSize = 10.sp)
             TextButton(onClick = onDeleteRecord) { Text(if (en) "Delete report" else "Kaydı sil", fontSize = 12.sp, color = Red) }

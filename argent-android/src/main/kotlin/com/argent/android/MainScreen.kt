@@ -194,6 +194,8 @@ internal fun MainScreen(
     // The symbol this composition is showing. Effects capture this immutable value instead of re-reading the state
     // (which may already point to the next symbol while an old effect is still finishing).
     val activeSymbol = symbol
+    // The market stream below lives as long as this screen, so it reads the symbol being watched through this holder.
+    val currentSymbol by androidx.compose.runtime.rememberUpdatedState(symbol)
     val chartMax = if (isLowRam) 150 else 600
     LaunchedEffect(me.userId, isGuest) {
         if (!isGuest) {
@@ -267,8 +269,12 @@ internal fun MainScreen(
                 }
             }
         }
+    }
+    // ONE market stream for the whole screen. It used to be restarted on every symbol change, which dropped the
+    // WebSocket and made the status line flip to "Connecting"; now it only restarts if the API object changes.
+    LaunchedEffect(api) {
         // The catalog holds ~100 symbols (~200 updates/s). Merge updates into state in short batches instead of one
-        // map copy + recomposition per message. The active symbol still updates immediately below.
+        // map copy + recomposition per message. The watched symbol still updates immediately below.
         val pendingTickers = HashMap<String, TickerDto>()
         launch {
             while (true) {
@@ -279,27 +285,26 @@ internal fun MainScreen(
                 }
             }
         }
-        launch {
-            api.tickerFlow().collect { update ->
-                // VİOP geçici olarak gizlendi: bu sembollerin fiyat güncellemeleri bantta/listelerde kullanılmaz.
-                if (!SHOW_VIOP && viopSymbolPattern.matches(update.symbol)) return@collect
-                // Opsiyon kontratları geçici olarak gizlendi.
-                if (!SHOW_OPTIONS && optionSymbolPattern.matches(update.symbol)) return@collect
-                val price = update.price.toDoubleOrNull()
-                val reference = referencePrices.getOrPut(update.symbol) { price ?: 0.0 }
-                val enriched =
-                    if (update.dailyChangePercent == null && price != null && reference > 0.0) {
-                        update.copy(dailyChangePercent = "%.2f".format(java.util.Locale.US, (price - reference) / reference * 100.0))
-                    } else {
-                        update
-                    }
-                pendingTickers[enriched.symbol] = enriched
-                lastMarketStreamUpdate = System.currentTimeMillis()
-                if (update.symbol == activeSymbol && pricesOwner == activeSymbol) {
-                    ticker = enriched
-                    update.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
-                        prices.addLive(ChartTick(update.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
-                    }
+        api.tickerFlow().collect { update ->
+            // VİOP geçici olarak gizlendi: bu sembollerin fiyat güncellemeleri bantta/listelerde kullanılmaz.
+            if (!SHOW_VIOP && viopSymbolPattern.matches(update.symbol)) return@collect
+            // Opsiyon kontratları geçici olarak gizlendi.
+            if (!SHOW_OPTIONS && optionSymbolPattern.matches(update.symbol)) return@collect
+            val price = update.price.toDoubleOrNull()
+            val reference = referencePrices.getOrPut(update.symbol) { price ?: 0.0 }
+            val enriched =
+                if (update.dailyChangePercent == null && price != null && reference > 0.0) {
+                    update.copy(dailyChangePercent = "%.2f".format(java.util.Locale.US, (price - reference) / reference * 100.0))
+                } else {
+                    update
+                }
+            pendingTickers[enriched.symbol] = enriched
+            lastMarketStreamUpdate = System.currentTimeMillis()
+            val watched = currentSymbol
+            if (update.symbol == watched && pricesOwner == watched) {
+                ticker = enriched
+                update.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
+                    prices.addLive(ChartTick(update.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
                 }
             }
         }
@@ -315,6 +320,8 @@ internal fun MainScreen(
                         val fresh = api.ticker(activeSymbol)
                         if (isActive && fresh.symbol == activeSymbol) {
                             ticker = fresh
+                            // A successful price poll is as good a sign of life as a stream message.
+                            lastMarketStreamUpdate = System.currentTimeMillis()
                             fresh.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
                                 if (pricesOwner == activeSymbol) prices.addLive(ChartTick(fresh.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis(), point), chartMax)
                             }
@@ -335,6 +342,7 @@ internal fun MainScreen(
     }
     // The portfolio page polls faster so equity and P/L visibly follow the market.
     LaunchedEffect(refreshSeconds, isGuest, page) {
+        var healthFailures = 0
         while (true) {
             if (!isGuest) {
                 runCatching { portfolio = api.portfolio() }
@@ -344,8 +352,10 @@ internal fun MainScreen(
             runCatching {
                 health = api.health()
                 gatewayReachable = true
+                healthFailures = 0
             }
-                .onFailure { gatewayReachable = false }
+                // Only two failed checks in a row mean the gateway is really unreachable (a single slow call is not).
+                .onFailure { if (++healthFailures >= 2) gatewayReachable = false }
             delay((if (page == Page.PORTFOLIO) minOf(refreshSeconds, 2) else refreshSeconds) * 1_000L)
         }
     }
@@ -481,7 +491,7 @@ internal fun MainScreen(
                     )
                 }
             }
-            val streamStale = lastMarketStreamUpdate == 0L || now - lastMarketStreamUpdate > 15_000L
+            val streamStale = lastMarketStreamUpdate == 0L || now - lastMarketStreamUpdate > 40_000L
             val simulated = health?.let { it.cryptoMarketData.contains("SIMULATED") || it.bistMarketData.contains("SIMULATED") } == true
             val statusWord =
                 when {
@@ -689,9 +699,12 @@ internal fun MainScreen(
         }
     }
     // Floating robot mascot: hidden on the assistant page itself; tapping it opens ARGENT AI.
-    if (!(page == Page.ASSISTANT && menuDestination == null)) {
-        MascotOverlay(onOpenAssistant = { menuDestination = null; page = Page.ASSISTANT })
-    }
+    MascotOverlay(
+        userId = me.userId,
+        userName = if (isGuest) "" else me.displayName,
+        hidden = page == Page.ASSISTANT && menuDestination == null,
+        onOpenAssistant = { menuDestination = null; page = Page.ASSISTANT },
+    )
     if (logoutConfirmVisible) {
         AlertDialog(
             onDismissRequest = { logoutConfirmVisible = false },

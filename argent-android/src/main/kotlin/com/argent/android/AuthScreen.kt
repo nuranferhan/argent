@@ -140,6 +140,7 @@ internal fun LoginScreen(
                                     )
                                 else -> api.login(email, password)
                             }
+                            if (mode != "login") MascotPrefs.markWelcomePending(context)
                             onLogin(api.me())
                         } catch (
                             cancelled: CancellationException,
@@ -197,6 +198,8 @@ internal fun LoginScreen(
                             )
                         }
                         api.loginWithGoogle(GoogleIdTokenCredential.createFrom(credential.data).idToken, nonce)
+                        MascotPrefs.load(context)
+                        if (!MascotPrefs.introShown) MascotPrefs.markWelcomePending(context)
                         onLogin(api.me())
                     } catch (
                         cancelled: CancellationException,
@@ -211,7 +214,14 @@ internal fun LoginScreen(
                     }
                 }
             }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Google ile devam et") }
-            Text("Hesap açınca sanal bakiye tanımlanır; gerçek para kullanılmaz.", color = Muted, fontSize = 11.sp)
+            // The "simulation / no real money" notice is shown once, at the top. Here only what is new is said.
+            if (mode != "login") {
+                Text(
+                    if (LocalUiLanguage.current == "en") "A virtual balance is credited when you open an account." else "Hesap açınca sanal bakiye tanımlanır.",
+                    color = Muted,
+                    fontSize = 11.sp,
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = {
                     mode = if (mode == "register") "login" else "register"

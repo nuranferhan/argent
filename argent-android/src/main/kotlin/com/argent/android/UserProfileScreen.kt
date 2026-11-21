@@ -336,7 +336,7 @@ internal fun AchievementsBlock(p: SocialProfileDto, en: Boolean) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("#${h.rank}", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.width(44.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(h.name, color = AppText, fontSize = 13.sp, maxLines = 1)
+                            Text(contestDisplayName(h.name, "NONE", en), color = AppText, fontSize = 13.sp, maxLines = 1)
                             Text("${h.participants} ${if (en) "participants" else "katılımcı"}", color = Muted, fontSize = 11.sp)
                         }
                         val r = h.returnPercent.toDoubleOrNull() ?: 0.0

@@ -15,6 +15,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,12 +52,15 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -114,10 +120,120 @@ internal object MascotPrefs {
         savePosition(context)
     }
 
+    /** Set right after a new account is created; the next mascot greeting is then the longer welcome. */
+    fun markWelcomePending(context: Context) {
+        context.applicationContext.getSharedPreferences(FILE, 0).edit().putBoolean("mascot_welcome_pending", true).apply()
+    }
+
+    /** True exactly once after sign-up (and clears the flag). */
+    fun consumeWelcome(context: Context): Boolean {
+        load(context)
+        val prefs = context.applicationContext.getSharedPreferences(FILE, 0)
+        val pending = prefs.getBoolean("mascot_welcome_pending", false)
+        if (pending) {
+            prefs.edit().remove("mascot_welcome_pending").apply()
+            markIntroShown(context)
+        }
+        return pending
+    }
+
+    /** A random message index that differs from the one shown at the previous sign-in. */
+    fun nextDailyIndex(context: Context, size: Int): Int {
+        val prefs = context.applicationContext.getSharedPreferences(FILE, 0)
+        val last = prefs.getInt("mascot_last_msg", -1)
+        var pick = (0 until size).random()
+        if (size > 1 && pick == last) pick = (pick + 1 + (0 until size - 1).random()) % size
+        prefs.edit().putInt("mascot_last_msg", pick).apply()
+        return pick
+    }
+
     fun markIntroShown(context: Context) {
         introShown = true
         context.applicationContext.getSharedPreferences(FILE, 0).edit().putBoolean("mascot_intro_shown", true).apply()
     }
+}
+
+/** Remembers for which signed-in user the greeting bubble was already shown in this app session. */
+internal object MascotSession {
+    private var greetedFor: String? = null
+
+    fun shouldGreet(userId: String): Boolean = greetedFor != userId
+
+    fun markGreeted(userId: String) {
+        greetedFor = userId
+    }
+
+    fun reset() {
+        greetedFor = null
+    }
+}
+
+/** Speech-bubble texts. The text is chosen by index and translated at display time, so it always follows the language. */
+internal object MascotMessages {
+    private val welcomeTr =
+        listOf(
+            "Merhaba{name}! Ben ARGENT AI, yeni asistanın. Aramıza hoş geldin! 🎉",
+            "Burada gerçek para riske etmeden, sanal bakiyeyle alım satım pratiği yapabilirsin.",
+            "Piyasa sekmesinden başla; takıldığın yerde bana dokun, birlikte bakalım.",
+        )
+    private val welcomeEn =
+        listOf(
+            "Hi{name}! I'm ARGENT AI, your new assistant. Welcome aboard! 🎉",
+            "Here you can practice trading with a virtual balance, without risking real money.",
+            "Start from the Markets tab; whenever you get stuck, tap me and we'll look together.",
+        )
+    private val dailyTr =
+        listOf(
+            "Tekrar hoş geldin{name}! Bugün piyasada neler olduğuna bir göz atalım mı?",
+            "Küçük adımlar birikir: bugün bir ders tamamlamaya ne dersin?",
+            "Her işlemden önce giriş nedenini ve çıkış planını yaz; sonradan çok işine yarar.",
+            "Portföyünün tek varlıkta yığılmadığından emin ol; çeşitlendirme riski azaltır.",
+            "Aktif bir yarışma var mı? Topluluk sekmesinden sıralamaya göz atabilirsin.",
+            "Zarar etmek öğrenmenin parçası. Önemli olan nedenini anlamak.",
+            "Stop seviyesi belirlemek duygusal kararları azaltır. Denemek ister misin?",
+            "Takıldığın bir terim mi var? Bana dokun, birlikte açıklayalım.",
+            "Bu uygulamada gerçek para yok; rahatça dene, hatalarından öğren.",
+            "Mum formasyonlarını merak ediyorsan Öğrenme sekmesine göz at.",
+            "İşlem başına varlığının küçük bir kısmını riske atmak iyi bir alışkanlıktır.",
+            "Piyasa haberleri ana sayfada; kısa bir göz atmak yeter.",
+            "Seriyi bozma{name}! Her gün birkaç dakika pratik fark yaratır.",
+            "Emir türlerini biliyor musun? Limit ve piyasa emri arasındaki farka bakalım.",
+            "Rozetlerini profilinde görebilirsin; sıradaki hedefin ne?",
+            "Not: Söylediklerim yatırım tavsiyesi değildir; sadece öğrenmene yardım ediyorum.",
+        )
+    private val dailyEn =
+        listOf(
+            "Welcome back{name}! Shall we see what's happening in the markets today?",
+            "Small steps add up: how about finishing a lesson today?",
+            "Before each trade, write down why you enter and how you exit; it helps later.",
+            "Make sure your portfolio isn't piled into one asset; diversifying lowers risk.",
+            "Is there an active contest? Check the ranking in the Community tab.",
+            "Losing is part of learning. What matters is understanding why.",
+            "Setting a stop level reduces emotional decisions. Want to try it?",
+            "Stuck on a term? Tap me and we'll go through it together.",
+            "There is no real money in this app; experiment freely and learn from mistakes.",
+            "Curious about candlestick patterns? Have a look at the Learn tab.",
+            "Risking only a small part of your equity per trade is a good habit.",
+            "Market news is on the home page; a quick look is enough.",
+            "Keep your streak going{name}! A few minutes of practice every day makes a difference.",
+            "Do you know the order types? Let's look at limit vs. market orders.",
+            "Your badges are on your profile; what's your next goal?",
+            "Note: what I say is not investment advice; I'm only here to help you learn.",
+        )
+
+    val welcomeSize: Int get() = welcomeTr.size
+    val dailySize: Int get() = dailyTr.size
+
+    private fun fill(text: String, name: String): String {
+        val first = name.trim().substringBefore(' ')
+        return text.replace("{name}", if (first.isBlank()) "" else " $first")
+    }
+
+    fun welcome(index: Int, english: Boolean, name: String): String =
+        fill((if (english) welcomeEn else welcomeTr)[index.coerceIn(0, welcomeTr.lastIndex)], name)
+
+    fun daily(index: Int, english: Boolean, name: String): String =
+        fill((if (english) dailyEn else dailyTr)[index.coerceIn(0, dailyTr.lastIndex)], name)
 }
 
 /** Tiny synthesized "robot" sounds, so the mascot needs no audio assets and adds nothing to the APK size. */
@@ -193,7 +309,7 @@ internal object MascotSound {
  * Touches outside the robot pass through to the screen below.
  */
 @Composable
-internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
+internal fun MascotOverlay(userId: String, userName: String, hidden: Boolean, onOpenAssistant: () -> Unit) {
     val context = LocalContext.current
     remember { MascotPrefs.load(context) }
     if (!MascotPrefs.visible) return
@@ -201,6 +317,8 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
     val density = LocalDensity.current
     val robotSize = 88.dp
     val robotPx = with(density) { robotSize.toPx() }
+    val hiddenNow by rememberUpdatedState(hidden)
+    val displayName = if (isArgentAi(userId)) "" else userName
 
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val maxX = (with(density) { maxWidth.toPx() } - robotPx).coerceAtLeast(1f)
@@ -208,15 +326,16 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
         var dragging by remember { mutableStateOf(false) }
         var happyUntil by remember { mutableStateOf(0L) }
         var happy by remember { mutableStateOf(false) }
-        var greetingVisible by remember { mutableStateOf(false) }
-        // Text is derived from the current language so it always matches the selected language.
+        // What the bubble shows: welcome (after sign-up) or daily message, by index. The text itself is built below
+        // from the CURRENT language, so it always matches the language the user selected.
+        var bubbleWelcome by remember { mutableStateOf(false) }
+        var bubbleIndex by remember { mutableStateOf(-1) }
+        var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
         val bubbleText: String? =
-            if (!greetingVisible) {
-                null
-            } else if (english) {
-                "Hi! I'm ARGENT AI. Tap me to chat, drag me anywhere."
-            } else {
-                "Merhaba! Ben ARGENT AI. Dokun, konuşalım; sürükleyip istediğin yere taşı."
+            when {
+                hidden || bubbleIndex < 0 -> null
+                bubbleWelcome -> MascotMessages.welcome(bubbleIndex, english, displayName)
+                else -> MascotMessages.daily(bubbleIndex, english, displayName)
             }
 
         LaunchedEffect(happyUntil) {
@@ -226,43 +345,65 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
                 happy = false
             }
         }
-        // One-time greeting the very first time the mascot is shown.
-        LaunchedEffect(Unit) {
-            if (!MascotPrefs.introShown) {
-                delay(1_200)
-                greetingVisible = true
-                happyUntil = System.currentTimeMillis() + 1_500
-                if (MascotPrefs.soundOn) MascotSound.play(MascotSound.Kind.HELLO)
-                delay(15_000)
-                greetingVisible = false
-                MascotPrefs.markIntroShown(context)
+        // Greeting at every sign-in. The first sign-in after registering gets a ~10 second welcome (3 short messages);
+        // every other sign-in gets one different message. The driver lives here (not in a page), so switching tabs
+        // does not cancel it; it only waits while the mascot is hidden on the assistant page.
+        LaunchedEffect(userId) {
+            if (!MascotSession.shouldGreet(userId)) return@LaunchedEffect
+            MascotSession.markGreeted(userId)
+            val welcome = MascotPrefs.consumeWelcome(context)
+            delay(1_200)
+            val indexes = if (welcome) (0 until MascotMessages.welcomeSize).toList() else listOf(MascotPrefs.nextDailyIndex(context, MascotMessages.dailySize))
+            bubbleWelcome = welcome
+            if (MascotPrefs.soundOn) MascotSound.play(MascotSound.Kind.HELLO)
+            for ((i, idx) in indexes.withIndex()) {
+                while (hiddenNow) delay(300)
+                if (i > 0 && bubbleIndex < 0) break // dismissed by a tap / drag
+                bubbleIndex = idx
+                happyUntil = System.currentTimeMillis() + 1_200
+                delay(if (welcome) 3_500L else 7_000L)
             }
+            bubbleIndex = -1
         }
 
         val x = (MascotPrefs.posX * maxX).roundToInt()
         val y = (MascotPrefs.posY * maxY).roundToInt()
 
         bubbleText?.let { text ->
-            val bubbleOnLeft = MascotPrefs.posX > 0.5f
-            val bubbleWidth = 190.dp
-            val bubbleWidthPx = with(density) { bubbleWidth.toPx() }
-            val bx =
-                if (bubbleOnLeft) (x - bubbleWidthPx - 8f).roundToInt().coerceAtLeast(0)
-                else (x + robotPx + 8f).roundToInt().coerceAtMost((maxX + robotPx - bubbleWidthPx).roundToInt().coerceAtLeast(0))
+            val bw = bubbleSize.width.toFloat()
+            val bh = bubbleSize.height.toFloat()
+            val onLeft = MascotPrefs.posX > 0.5f
+            val sideSpace = if (onLeft) x - 8f else (maxX + robotPx) - (x + robotPx) - 8f
+            val bubbleX: Int
+            val bubbleY: Int
+            if (sideSpace >= bw) {
+                bubbleX = (if (onLeft) x - bw - 8f else x + robotPx + 8f).roundToInt().coerceIn(0, (maxX + robotPx - bw).roundToInt().coerceAtLeast(0))
+                bubbleY = (y + robotPx / 2f - bh / 2f).roundToInt().coerceIn(0, (maxY + robotPx - bh).roundToInt().coerceAtLeast(0))
+            } else {
+                // Not enough room beside the robot: put the bubble above it (or below when it is at the top).
+                bubbleX = (x + robotPx / 2f - bw / 2f).roundToInt().coerceIn(0, (maxX + robotPx - bw).roundToInt().coerceAtLeast(0))
+                bubbleY = (if (y - bh - 8f >= 0f) y - bh - 8f else y + robotPx + 8f).roundToInt().coerceAtLeast(0)
+            }
             androidx.compose.foundation.layout.Box(
                 Modifier
-                    .graphicsLayer { translationX = bx.toFloat(); translationY = y.toFloat() }
-                    .size(width = bubbleWidth, height = 70.dp)
+                    .onSizeChanged { bubbleSize = it }
+                    .graphicsLayer {
+                        translationX = bubbleX.toFloat()
+                        translationY = bubbleY.toFloat()
+                        alpha = if (bubbleSize == IntSize.Zero) 0f else 1f
+                    }
+                    .widthIn(max = min(220.dp, maxWidth - robotSize - 16.dp))
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Panel.copy(alpha = 0.96f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+                    .background(Panel)
+                    .border(1.dp, Gold, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(text, color = AppText, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp)
+                Text(text, color = AppText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp)
             }
         }
 
-        androidx.compose.foundation.layout.Box(
+        // On the assistant page itself the robot is not drawn (the overlay stays composed only to keep the greeting timer).
+        if (!hidden) androidx.compose.foundation.layout.Box(
             Modifier
                 .graphicsLayer { translationX = x.toFloat(); translationY = y.toFloat() }
                 .size(robotSize)
@@ -272,7 +413,7 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
                 }
                 .pointerInput(maxX, maxY) {
                     detectTapGestures(onTap = {
-                        greetingVisible = false
+                        bubbleIndex = -1
                         happyUntil = System.currentTimeMillis() + 900
                         if (MascotPrefs.soundOn) MascotSound.play(MascotSound.Kind.TAP)
                         onOpenAssistant()
@@ -282,7 +423,7 @@ internal fun MascotOverlay(onOpenAssistant: () -> Unit) {
                     detectDragGestures(
                         onDragStart = {
                             dragging = true
-                            greetingVisible = false
+                            bubbleIndex = -1
                             if (MascotPrefs.soundOn) MascotSound.play(MascotSound.Kind.PICK_UP)
                         },
                         onDragEnd = {

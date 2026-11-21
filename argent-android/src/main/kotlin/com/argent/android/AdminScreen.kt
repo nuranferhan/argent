@@ -132,7 +132,9 @@ private fun AdminContests(api: ArgentApi, en: Boolean, onMessage: (String) -> Un
         items(list, key = { it.id }) { c ->
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(c.name, color = AppText, fontWeight = FontWeight.SemiBold)
+                    val shownName = c.displayName(en)
+                    Text(shownName, color = AppText, fontWeight = FontWeight.SemiBold)
+                    if (shownName != c.name) Text((if (en) "Stored name: " else "Kayıtlı ad: ") + c.name, color = Muted, fontSize = 11.sp)
                     Text("${c.status} · ${c.participants} ${if (en) "participants" else "katılımcı"} · ${c.recurrence}", color = Muted, fontSize = 11.sp)
                     c.inviteCode?.let { Text((if (en) "Invite code: " else "Davet kodu: ") + it, color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                 }
@@ -156,22 +158,35 @@ private fun AdminLessons(api: ArgentApi, en: Boolean, onMessage: (String) -> Uni
     var editingId by remember { mutableStateOf<String?>(null) }
     var json by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var editorError by remember { mutableStateOf<String?>(null) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     LaunchedEffect(Unit) {
         runCatching { api.adminLessons() }.onSuccess { lessons = it }.onFailure { onMessage(it.message ?: "Error") }
     }
+    // The editor sits at the top of the list; bring it into view whenever a lesson is opened for editing.
+    LaunchedEffect(editingId) {
+        if (editingId != null) listState.animateScrollToItem(0)
+    }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (editingId != null) {
             item(key = "editor") {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text((if (en) "EDIT LESSON " else "DERSİ DÜZENLE ") + editingId, color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            (if (en) "Categories: " else "Kategoriler: ") + LearnCats.joinToString(", ") { it.id } +
+                                (if (en) " · level 1-3 · 3-10 questions" else " · seviye 1-3 · 3-10 soru"),
+                            color = Muted, fontSize = 10.sp,
+                        )
                         OutlinedTextField(json, { json = it }, modifier = Modifier.fillMaxWidth(), minLines = 10, maxLines = 24, textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp))
+                        editorError?.let { Text(it, color = Red, fontSize = 12.sp) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(enabled = !busy, onClick = {
                                 scope.launch {
                                     busy = true
+                                    editorError = null
                                     runCatching {
                                         val parsed = adminJson.decodeFromString(LessonContentDto.serializer(), json)
                                         api.saveAdminLesson(parsed)
@@ -179,11 +194,15 @@ private fun AdminLessons(api: ArgentApi, en: Boolean, onMessage: (String) -> Uni
                                         lessons = if (lessons.any { it.id == saved.id }) lessons.map { if (it.id == saved.id) saved else it } else lessons + saved
                                         editingId = null
                                         onMessage(if (en) "Lesson saved" else "Ders kaydedildi")
-                                    }.onFailure { onMessage((if (en) "Invalid JSON or save failed: " else "Geçersiz JSON veya kayıt hatası: ") + (it.message ?: "")) }
+                                    }.onFailure {
+                                        val reason = (if (en) "Invalid JSON or save failed: " else "Geçersiz JSON veya kayıt hatası: ") + (it.message ?: "")
+                                        editorError = reason
+                                        onMessage(reason)
+                                    }
                                     busy = false
                                 }
                             }) { Text(if (en) "Save" else "Kaydet") }
-                            OutlinedButton(onClick = { editingId = null }) { Text(if (en) "Cancel" else "Vazgeç") }
+                            OutlinedButton(onClick = { editingId = null; editorError = null }) { Text(if (en) "Cancel" else "Vazgeç") }
                         }
                     }
                 }
@@ -196,6 +215,7 @@ private fun AdminLessons(api: ArgentApi, en: Boolean, onMessage: (String) -> Uni
                     titleTr = "Yeni ders", titleEn = "New lesson", bodyTr = listOf("..."), bodyEn = listOf("..."),
                     questions = (1..4).map { LessonQuestionContentDtoBlank(it) },
                 )
+                editorError = null
                 editingId = blank.id
                 json = adminJson.encodeToString(LessonContentDto.serializer(), blank)
             }, modifier = Modifier.fillMaxWidth()) { Text(if (en) "+ New lesson" else "+ Yeni ders") }
@@ -207,7 +227,7 @@ private fun AdminLessons(api: ArgentApi, en: Boolean, onMessage: (String) -> Uni
                         Text(if (en) l.titleEn else l.titleTr, color = AppText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text("${l.category} · L${l.level} · ${l.questions.size}Q" + if (l.active) "" else " · off", color = Muted, fontSize = 11.sp)
                     }
-                    OutlinedButton(onClick = { editingId = l.id; json = adminJson.encodeToString(LessonContentDto.serializer(), l) }) { Text(if (en) "Edit" else "Düzenle", fontSize = 11.sp) }
+                    OutlinedButton(onClick = { editorError = null; editingId = l.id; json = adminJson.encodeToString(LessonContentDto.serializer(), l); scope.launch { listState.animateScrollToItem(0) } }) { Text(if (en) "Edit" else "Düzenle", fontSize = 11.sp) }
                 }
             }
         }

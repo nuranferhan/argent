@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Watched market price, daily change, mini chart, portfolio value and quick shortcuts.</string>
+    <string name="widget_nav_markets">Markets</string>
+    <string name="widget_nav_portfolio">Portfolio</string>
+    <string name="widget_nav_orders">Orders</string>
+    <string name="widget_nav_ai">AI</string>
+</resources>

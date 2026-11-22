@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">İzlenen piyasa fiyatı, günlük değişim, mini grafik, portföy değeri ve hızlı kısayollar.</string>
+    <string name="widget_nav_markets">Piyasa</string>
+    <string name="widget_nav_portfolio">Portföy</string>
+    <string name="widget_nav_orders">Emirler</string>
+    <string name="widget_nav_ai">AI</string>
+</resources>

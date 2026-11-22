@@ -648,6 +648,7 @@ internal fun MainScreen(
                                 !context.getSharedPreferences(ArgentNotifications.PREFS, 0).getBoolean("permission_asked", false)
                             ) showNotificationRationale = true
                         },
+                        tickers = marketTickers,
                     )
                 Page.PORTFOLIO, Page.ORDERS, Page.ASSISTANT ->
                     if (isGuest) {

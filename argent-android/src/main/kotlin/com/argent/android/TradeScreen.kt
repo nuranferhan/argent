@@ -71,6 +71,7 @@ internal fun TradePage(
     marketRefreshSeconds: Int,
     onDraftChange: (String, String, String, String) -> Unit,
     onPendingLimitOrderCreated: () -> Unit = {},
+    tickers: Map<String, TickerDto> = emptyMap(),
 ) {
     val language = LocalUiLanguage.current
 
@@ -435,7 +436,7 @@ internal fun TradePage(
                 onMessage(
                     text(UiTextKey.ALERTS_SIGN_IN_REQUIRED),
                 )
-            })
+            }, instruments = instruments, tickers = tickers)
         }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,8 +36,10 @@ import androidx.compose.ui.unit.sp
 import com.argent.client.core.ArgentApi
 import com.argent.client.core.ExternalMarketStatusDto
 import com.argent.client.core.ExternalQuoteDto
+import com.argent.client.core.InstrumentDto
 import com.argent.client.core.MarketNewsDto
 import com.argent.client.core.PriceAlertDto
+import com.argent.client.core.TickerDto
 import com.argent.client.core.UiStrings
 import com.argent.client.core.UiTextKey
 import com.argent.client.core.createPriceAlert
@@ -71,6 +74,8 @@ internal fun ExternalMarketSection(
     refreshSeconds: Int,
     guestMode: Boolean = false,
     onRequireLogin: () -> Unit = {},
+    instruments: List<InstrumentDto> = emptyList(),
+    tickers: Map<String, TickerDto> = emptyMap(),
 ) {
     val language = LocalUiLanguage.current
     val scope = rememberCoroutineScope()
@@ -87,6 +92,15 @@ internal fun ExternalMarketSection(
     val news = if (cache.newsLanguage == language) cache.news else emptyList()
     var newsLoading by remember { mutableStateOf(false) }
     val showOriginal = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
+    // US symbols come from the catalog the app already loaded (no extra request that can silently fail);
+    // prices come from the live market stream first, and from the quote endpoint only as a fallback.
+    val catalogSymbols = remember(instruments) { instruments.filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol } }
+    val latestCatalog by rememberUpdatedState(catalogSymbols)
+    val latestTickers by rememberUpdatedState(tickers)
+    val usSymbols = catalogSymbols.ifEmpty { symbols }
+    LaunchedEffect(usSymbols) {
+        if (selected !in usSymbols) usSymbols.firstOrNull()?.let { selected = it }
+    }
     val refresh: suspend () -> Unit = {
         kotlinx.coroutines.coroutineScope {
             // Headlines are requested first and in parallel, so they no longer wait for every quote.
@@ -100,14 +114,22 @@ internal fun ExternalMarketSection(
             provider = runCatching { api.externalMarketStatus() }.getOrNull() ?: provider
             if (provider?.configured == true) {
                 symbols =
-                    runCatching {
-                        api.instruments().filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol }
-                    }.getOrDefault(symbols)
+                    latestCatalog.ifEmpty {
+                        runCatching {
+                            api.instruments().filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol }
+                        }.getOrDefault(symbols)
+                    }
                 if (selected !in symbols) symbols.firstOrNull()?.let { selected = it }
-                val quoteResults =
-                    symbols.chunked(8).flatMap { chunk -> chunk.map { s -> async { runCatching { api.nasdaqQuote(s) } } }.awaitAll() }
-                quotes = quoteResults.mapNotNull { it.getOrNull()?.let { q -> q.symbol to q } }.toMap().ifEmpty { quotes }
-                feedError = quoteResults.firstNotNullOfOrNull { it.exceptionOrNull()?.let { e -> userMessage(e) } }
+                // Quote endpoint needs a signed-in user; symbols the live stream already prices are skipped.
+                val missing = if (guestMode) emptyList() else symbols.filter { latestTickers[it] == null }
+                if (missing.isEmpty()) {
+                    feedError = null
+                } else {
+                    val quoteResults =
+                        missing.chunked(8).flatMap { chunk -> chunk.map { s -> async { runCatching { api.nasdaqQuote(s) } } }.awaitAll() }
+                    quotes = quotes + quoteResults.mapNotNull { it.getOrNull()?.let { q -> q.symbol to q } }.toMap()
+                    feedError = quoteResults.firstNotNullOfOrNull { it.exceptionOrNull()?.let { e -> userMessage(e) } }
+                }
             }
             if (!guestMode) alerts = runCatching { api.priceAlerts() }.getOrDefault(alerts)
             newsJob.await()
@@ -134,6 +156,11 @@ internal fun ExternalMarketSection(
             delay(refreshSeconds * 1_000L)
         }
     }
+    val usCards =
+        usSymbols.mapNotNull { s ->
+            tickers[s]?.let { UsQuoteCard(s, it.price, it.dailyChangePercent, it.timestamp.takeIf { ts -> ts > 0 } ?: System.currentTimeMillis()) }
+                ?: quotes[s]?.let { UsQuoteCard(s, it.price, it.changePercent, it.timestamp) }
+        }
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -175,7 +202,7 @@ internal fun ExternalMarketSection(
                     lineHeight = 15.sp,
                 )
             } else {
-                feedError?.let {
+                feedError?.takeIf { usCards.isEmpty() }?.let {
                     Text(
                         (if (language == "en") "Market data unavailable: " else "Piyasa verisi alınamadı: ") + it,
                         color = Red,
@@ -184,11 +211,19 @@ internal fun ExternalMarketSection(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (usCards.isEmpty()) {
+                    Text(
+                        if (language == "en") "Loading US stock prices…" else "ABD hisse fiyatları yükleniyor…",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.height(44.dp),
+                    )
+                }
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    quotes.values.forEach { q ->
+                    usCards.forEach { q ->
                         Card(
                             Modifier.clickable {
                                 selected = q.symbol
@@ -206,7 +241,17 @@ internal fun ExternalMarketSection(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text("USD ${q.price}", color = Gold, fontSize = 11.sp)
-                                Text("${q.changePercent ?: "—"}%", color = Muted, fontSize = 9.sp)
+                                val pct = q.changePercent?.toDoubleOrNull()
+                                Text(
+                                    "${q.changePercent ?: "—"}%",
+                                    color = when {
+                                        pct == null -> Muted
+                                        pct > 0 -> Green
+                                        pct < 0 -> Red
+                                        else -> Muted
+                                    },
+                                    fontSize = 9.sp,
+                                )
                                 Text(
                                     "${if (language == "en") "Simulated" else "Simüle"} · ${java.text.SimpleDateFormat(
                                         "HH:mm",
@@ -385,6 +430,8 @@ internal fun ExternalMarketSection(
         }
     }
 }
+
+private data class UsQuoteCard(val symbol: String, val price: String, val changePercent: String?, val timestamp: Long)
 
 private fun sourceMark(source: String): String = when {
     source.contains("SEC", ignoreCase = true) -> "SEC"

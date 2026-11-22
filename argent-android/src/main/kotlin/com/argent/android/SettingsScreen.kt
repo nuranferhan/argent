@@ -289,6 +289,29 @@ internal fun SettingsPage(
             }
         }
         item {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (language == "en") "Home-screen widget" else "Ana ekran widget'ı", fontWeight = FontWeight.Bold)
+                    Text(
+                        if (language == "en") "Watched price, daily change, mini chart, portfolio summary and quick shortcuts. Resize it to show more."
+                        else "İzlenen fiyat, günlük değişim, mini grafik, portföy özeti ve hızlı kısayollar. Büyüttükçe daha fazla bilgi gösterir.",
+                        color = Muted,
+                        fontSize = 12.sp,
+                    )
+                    OutlinedButton(onClick = {
+                        val ok = runCatching { ArgentHomeWidget.requestPin(context) }.getOrDefault(false)
+                        if (!ok) {
+                            android.widget.Toast.makeText(
+                                context,
+                                if (language == "en") "Long-press the home screen, then choose Widgets > ARGENT." else "Ana ekrana uzun basın, ardından Widget'lar > ARGENT'i seçin.",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }) { Text(if (language == "en") "Add widget to home screen" else "Widget'ı ana ekrana ekle") }
+                }
+            }
+        }
+        item {
             androidx.compose.runtime.remember { MascotPrefs.load(context) }
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

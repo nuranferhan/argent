@@ -117,6 +117,8 @@ internal fun MainScreen(
     isGuest: Boolean = false,
     notificationOrderId: String? = null,
     onConsumeNotificationOrder: () -> Unit = {},
+    widgetTarget: String? = null,
+    onConsumeWidgetTarget: () -> Unit = {},
     isLowRam: Boolean = false,
     onMeChanged: (MeResponse) -> Unit,
     onLogout: () -> Unit,
@@ -158,6 +160,22 @@ internal fun MainScreen(
     }
     var instruments by remember { mutableStateOf(emptyList<InstrumentDto>()) }
     var symbol by remember { mutableStateOf("THYAO") }
+    // Home-screen widget shortcuts: open a page or a symbol. Guests land on the usual sign-in prompt of that page.
+    LaunchedEffect(widgetTarget) {
+        val target = widgetTarget ?: return@LaunchedEffect
+        when {
+            target.startsWith("symbol:") -> {
+                symbol = target.removePrefix("symbol:").uppercase()
+                menuDestination = null
+                page = Page.TRADE
+            }
+            target == "page:market" -> { menuDestination = null; page = Page.TRADE }
+            target == "page:portfolio" -> { menuDestination = null; page = Page.PORTFOLIO }
+            target == "page:orders" -> { menuDestination = null; page = Page.ORDERS }
+            target == "page:assistant" -> { menuDestination = null; page = Page.ASSISTANT }
+        }
+        onConsumeWidgetTarget()
+    }
     var ticker by remember { mutableStateOf<TickerDto?>(null) }
     var marketTickers by remember { mutableStateOf(emptyMap<String, TickerDto>()) }
     var technicalAnalysis by remember { mutableStateOf<TechnicalAnalysisDto?>(null) }
@@ -230,12 +248,53 @@ internal fun MainScreen(
     // The home-screen widget follows the symbol being watched; pushes are throttled so a busy stream does not
     // rewrite preferences and redraw the widget on every tick.
     var lastWidgetPush by remember { mutableStateOf(0L) }
+    var lastWidgetSymbol by remember { mutableStateOf("") }
+    // Symbols the user looked at recently; the widget lists them under the main quote.
+    val recentSymbols = remember { mutableStateListOf<String>() }
+    LaunchedEffect(symbol) {
+        recentSymbols.remove(symbol)
+        recentSymbols.add(0, symbol)
+        while (recentSymbols.size > 8) recentSymbols.removeAt(recentSymbols.lastIndex)
+    }
     LaunchedEffect(marketTickers, symbol) {
         val quote = marketTickers[symbol] ?: return@LaunchedEffect
         val pushedAt = System.currentTimeMillis()
-        if (pushedAt - lastWidgetPush >= 30_000L) {
+        // A symbol change refreshes the widget at once; otherwise pushes stay throttled.
+        if (pushedAt - lastWidgetPush >= 30_000L || lastWidgetSymbol != symbol) {
             lastWidgetPush = pushedAt
-            ArgentHomeWidget.update(context, quote.symbol, quote.price)
+            lastWidgetSymbol = symbol
+            runCatching {
+                val others =
+                    (recentSymbols.filter { it != symbol } + listOf("THYAO", "GARAN", "AKBNK", "BTCUSDT", "ETHUSDT"))
+                        .distinct()
+                        .filter { it != symbol }
+                        .mapNotNull { marketTickers[it] }
+                        .take(3)
+                        .map { WidgetRow(it.symbol, it.price, it.dailyChangePercent?.toDoubleOrNull()) }
+                val valuation = portfolio?.valuations?.let { list ->
+                    list.firstOrNull { it.quoteAsset.equals("TRY", ignoreCase = true) } ?: list.firstOrNull()
+                }
+                val widgetPortfolio =
+                    if (isGuest) {
+                        null
+                    } else {
+                        valuation?.let { WidgetPortfolio(it.equity, it.unrealizedPnl, it.quoteAsset.uppercase()) }
+                    }
+                if (isGuest) ArgentHomeWidget.clearPrivate(context)
+                ArgentHomeWidget.push(
+                    context,
+                    WidgetMarket(
+                        symbol = quote.symbol,
+                        price = quote.price,
+                        changePercent = quote.dailyChangePercent?.toDoubleOrNull(),
+                        bid = quote.bid,
+                        ask = quote.ask,
+                        spark = if (pricesOwner == symbol) prices.takeLast(120).map { it.p } else emptyList(),
+                        rows = others,
+                    ),
+                    widgetPortfolio,
+                )
+            }
         }
     }
 

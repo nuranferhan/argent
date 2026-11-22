@@ -38,13 +38,24 @@ import com.argent.client.core.me
 
 class MainActivity : FragmentActivity() {
     private val notificationOrderId = mutableStateOf<String?>(null)
+    // Where a home-screen widget tap wants to go: "page:portfolio", "symbol:THYAO", ...
+    private val widgetTarget = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Chat history is wiped each time the app is opened (a rotation keeps it: savedInstanceState != null).
         if (savedInstanceState == null) AssistantSessions.clearAll()
         captureNotificationIntent(intent)
-        setContent { ArgentMobile(notificationOrderId.value) { notificationOrderId.value = null } }
+        // A rotation recreates the activity with the same intent; only a fresh launch may jump to the widget target.
+        if (savedInstanceState == null) captureWidgetIntent(intent)
+        setContent {
+            ArgentMobile(
+                notificationOrderId.value,
+                { notificationOrderId.value = null },
+                widgetTarget.value,
+                { widgetTarget.value = null },
+            )
+        }
         // Create the chart WebView once the first frame is idle so the market chart opens instantly later.
         android.os.Looper.myQueue().addIdleHandler {
             runCatching { ChartWebViewPool.prewarm(applicationContext) }
@@ -56,6 +67,18 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         captureNotificationIntent(intent)
+        captureWidgetIntent(intent)
+    }
+
+    private fun captureWidgetIntent(intent: android.content.Intent?) {
+        val data = intent?.data?.takeIf { it.scheme == "argent" } ?: return
+        val value = data.lastPathSegment?.takeIf { it.length in 1..32 } ?: return
+        widgetTarget.value =
+            when (data.host) {
+                "page" -> if (value in setOf("market", "portfolio", "orders", "assistant")) "page:$value" else null
+                "symbol" -> if (value.matches(Regex("[A-Za-z0-9._-]{1,24}"))) "symbol:$value" else null
+                else -> null
+            }
     }
 
     private fun captureNotificationIntent(intent: android.content.Intent?) {
@@ -65,7 +88,12 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder: () -> Unit) {
+private fun ArgentMobile(
+    notificationOrderId: String?,
+    consumeNotificationOrder: () -> Unit,
+    widgetTarget: String? = null,
+    consumeWidgetTarget: () -> Unit = {},
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("argent-ui", 0) }
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
@@ -178,10 +206,11 @@ private fun ArgentMobile(notificationOrderId: String?, consumeNotificationOrder:
                 LoginScreen(api, onLogin = { me = it }, onGuest = { guest = true })
             } else {
                 val activeUser = me ?: MeResponse("guest", "", if (language == "en") "Guest" else "Misafir", "GUEST")
-                val mainContent: @Composable () -> Unit = { MainScreen(api, activeUser, isGuest = guest, notificationOrderId = notificationOrderId, onConsumeNotificationOrder = consumeNotificationOrder, isLowRam = (context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true), onBiometricLockChanged = { enabled -> biometricEnabled = enabled; prefs.edit().putBoolean("biometric_lock", enabled).apply() }, onMeChanged = {
+                val mainContent: @Composable () -> Unit = { MainScreen(api, activeUser, isGuest = guest, notificationOrderId = notificationOrderId, onConsumeNotificationOrder = consumeNotificationOrder, widgetTarget = widgetTarget, onConsumeWidgetTarget = consumeWidgetTarget, isLowRam = (context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true), onBiometricLockChanged = { enabled -> biometricEnabled = enabled; prefs.edit().putBoolean("biometric_lock", enabled).apply() }, onMeChanged = {
                     me = it
                     guest = false
                 }, onLogout = {
+                    ArgentHomeWidget.clearPrivate(context)
                     AssistantSessions.clearAll()
                     MascotSession.reset()
                     if (guest) guest = false else me = null

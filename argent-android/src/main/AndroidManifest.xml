@@ -22,6 +22,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="argent" android:host="orders" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="argent" android:host="page" />
+                <data android:scheme="argent" android:host="symbol" />
+            </intent-filter>
         </activity>
         <receiver android:name=".ArgentHomeWidget" android:exported="false">
             <intent-filter>

@@ -1,6 +1,11 @@
 # ARGENT - Paper Trading Platform
 
 [![CI](https://github.com/nuranferhan/argent/actions/workflows/ci.yml/badge.svg)](https://github.com/nuranferhan/argent/actions/workflows/ci.yml)  **Kotlin · Ktor · PostgreSQL · Redis · RabbitMQ · Compose Desktop · Android · Docker**
+> **Güncel sürüm:**
+[▶️ ARGENT videosu v.2 (27.11.26)](https://drive.google.com/file/d/1M4eD6zcNtsC-pBTG_un-pzXYe31tpteN/view?usp=sharing)
+
+> **Eski sürümler:**
+[▶️ ARGENT videosu v.1 (06.11.26)](https://drive.google.com/file/d/1ggblq9ZRIR5iLo2keZh55Y5WGbn2pvzC/view?usp=sharing)
 
 ARGENT, kripto ve çoklu varlık piyasalarında emir yaşam döngüsünü, portföyü ve çift girişli muhasebeyi tek uygulamada deneyimleten bir **paper trading platformudur**. Gerçek aracı kuruma emir göndermez; emirler ARGENT eşleştirme motorunda işlenir. Gerçek para, para yatırma veya çekme yoktur; yeni hesaplara sanal bakiye tanımlanır.
 
@@ -154,5 +159,3 @@ API yüzeyi ve bağımlılık koordinatları `argent-matching-core` Gradle modü
 ## Ayarlar ve gizli bilgiler
 
 Terminal ve Android Ayarlar bölümünde hesap özeti, açık/koyu tema, metin boyutu ve yenileme aralığı bulunur. Örnek değişkenler `.env.example` içindedir.
-
-[▶️ ARGENT videosu v.1 (06.11.26)](https://drive.google.com/file/d/1ggblq9ZRIR5iLo2keZh55Y5WGbn2pvzC/view?usp=sharing)

@@ -93,6 +93,16 @@ internal fun Ticket(
             field(label, ocoPrices.getOrElse(index) { "" }, KeyboardType.Decimal) { onOcoPrice(index, it) }
         }
         field("Miktar", qty, KeyboardType.Decimal, onQty)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                "+lot" to QuantityAction.PLUS_LOT,
+                "−lot" to QuantityAction.MINUS_LOT,
+                "×2" to QuantityAction.DOUBLE,
+                "½" to QuantityAction.HALF,
+            ).forEach { (label, action) ->
+                Chip(label, false, ArgentGold) { onQty(QuantityMath.adjust(qty, instrument?.lotSize, action)) }
+            }
+        }
         Text("Tahmini notional  $notional", color = ArgentMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         validationMessage?.let { Text(it, color = ArgentRed, fontSize = 11.sp) }
         Spacer(Modifier.height(4.dp))

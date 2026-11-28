@@ -24,6 +24,14 @@ class TerminalNavigationLogicTest : FunSpec({
         result.map { it.symbol } shouldBe listOf("C", "A", "B")
     }
 
+    test("favourites-only keeps just starred instruments") {
+        val items = listOf(instrument("A", "a"), instrument("B", "b"))
+        WatchlistSupport.visible(items, "", setOf("B"), { it.symbol }, { it.displayName }, favoritesOnly = true)
+            .map { it.symbol } shouldBe listOf("B")
+        WatchlistSupport.visible(items, "", emptySet(), { it.symbol }, { it.displayName }, favoritesOnly = true)
+            .isEmpty() shouldBe true
+    }
+
     test("favourites round-trip through their stored form") {
         val stored = WatchlistSupport.serializeFavorites(setOf("B", "A"))
         stored shouldBe "A,B"

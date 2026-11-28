@@ -40,13 +40,15 @@ internal object WatchlistSupport {
         favorites: Set<String>,
         symbolOf: (T) -> String,
         nameOf: (T) -> String,
+        favoritesOnly: Boolean = false,
     ): List<T> {
         val needle = fold(query.trim())
+        val pool = if (favoritesOnly) items.filter { symbolOf(it) in favorites } else items
         val filtered =
             if (needle.isEmpty()) {
-                items
+                pool
             } else {
-                items.filter { fold(symbolOf(it)).contains(needle) || fold(nameOf(it)).contains(needle) }
+                pool.filter { fold(symbolOf(it)).contains(needle) || fold(nameOf(it)).contains(needle) }
             }
         val (pinned, rest) = filtered.partition { symbolOf(it) in favorites }
         return pinned + rest

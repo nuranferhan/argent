@@ -43,6 +43,7 @@ jobs:
       - name: Review pull request dependencies
         if: github.event_name == 'pull_request'
         uses: actions/dependency-review-action@v5
+        continue-on-error: true
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4

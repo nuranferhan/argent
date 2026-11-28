@@ -61,6 +61,7 @@ internal fun TopBar(
     onWorkspaceClosed: () -> Unit,
     onSettings: () -> Unit,
     onExplore: (String) -> Unit,
+    onShortcuts: () -> Unit = {},
 ) {
     var workspaceOpen by remember { mutableStateOf(false) }
     var exploreOpen by remember { mutableStateOf(false) }
@@ -116,6 +117,9 @@ internal fun TopBar(
             overflow = TextOverflow.Ellipsis,
         )
         TextButton(onClick = onSettings) { Text("Ayarlar", color = ArgentGold) }
+        TextButton(onClick = onShortcuts) {
+            Text(if (LocalUiLanguage.current == "en") "Shortcuts" else "Kısayollar", color = ArgentGold)
+        }
         Box {
             TextButton(onClick = { exploreOpen = true }) { Text(if (LocalUiLanguage.current == "en") "Explore" else "Keşfet", color = ArgentGold) }
             DropdownMenu(expanded = exploreOpen, onDismissRequest = { exploreOpen = false }) {

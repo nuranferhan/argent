@@ -32,8 +32,6 @@ import com.argent.terminal.ui.ArgentMuted
 import com.argent.terminal.ui.ArgentPanel
 import com.argent.terminal.ui.ArgentRed
 import com.argent.terminal.ui.ArgentSilver
-import java.math.BigDecimal
-import java.math.RoundingMode
 
 @Composable
 internal fun Ticket(
@@ -58,30 +56,18 @@ internal fun Ticket(
     onSubmit: () -> Unit,
     onOcoSubmit: () -> Unit,
 ) {
-    val quantityValue = qty.toBigDecimalOrNull()
-    val priceValue = price.toBigDecimalOrNull()
-    val stopPriceValue = stopPrice.toBigDecimalOrNull()
-    val lotSize = instrument?.lotSize?.toBigDecimalOrNull()
-    val tickSize = instrument?.tickSize?.toBigDecimalOrNull()
+    val fields = TicketFields(side, type, price, stopPrice, trailPercent, ocoPrices, qty)
     val validationMessage =
-        when {
-            instrument == null -> "Enstrüman bilgisi yükleniyor."
-            quantityValue == null || quantityValue.signum() <= 0 -> "Miktar pozitif bir sayı olmalı."
-            lotSize != null && quantityValue.remainder(lotSize).signum() != 0 -> "Miktar lot adımına uygun değil (${instrument.lotSize})."
-            type == "MARKET" && ticker?.price == null -> "Piyasa fiyatı henüz alınmadı."
-            type in setOf("LIMIT", "IOC", "FOK", "STOP_LIMIT") && (priceValue == null || priceValue.signum() <= 0) -> "Limit fiyatı pozitif bir sayı olmalı."
-            type in setOf("STOP", "STOP_LIMIT") && (stopPriceValue == null || stopPriceValue.signum() <= 0) -> "Stop fiyatı pozitif bir sayı olmalı."
-            type == "TRAILING_STOP" && (side != "SELL" || trailPercent.toBigDecimalOrNull()?.let { it.signum() <= 0 || it > BigDecimal("20") } != false) -> "İz süren stop yalnızca SAT pozisyonlarında, %0–20 aralığında kullanılabilir."
-            type in setOf("OCO", "BRACKET") && (type == "BRACKET" && side != "SELL" || ocoPrices.any { it.toBigDecimalOrNull()?.signum()?.let { sign -> sign <= 0 } != false }) -> "SAT yönünde dört pozitif tetikleme/limit fiyatı girin."
-            type in setOf("LIMIT", "IOC", "FOK", "STOP_LIMIT") && tickSize != null && priceValue != null && priceValue.remainder(tickSize).signum() != 0 -> "Fiyat tick adımına uygun değil (${instrument.tickSize})."
-            type in setOf("STOP", "STOP_LIMIT") && tickSize != null && stopPriceValue != null && stopPriceValue.remainder(tickSize).signum() != 0 -> "Stop fiyatı tick adımına uygun değil (${instrument.tickSize})."
-            else -> null
-        }
-    val notional =
-        runCatching {
-            val px = when (type) { "MARKET" -> ticker?.price ?: "0"; "STOP" -> stopPrice.ifBlank { "0" }; "TRAILING_STOP" -> ticker?.price ?: "0"; else -> price.ifBlank { "0" } }
-            BigDecimal(px).multiply(BigDecimal(qty.ifBlank { "0" })).setScale(2, RoundingMode.HALF_UP).toPlainString()
-        }.getOrElse { "—" }
+        OrderTicketValidation.validate(
+            fields,
+            TicketMarket(
+                instrumentLoaded = instrument != null,
+                lotSize = instrument?.lotSize,
+                tickSize = instrument?.tickSize,
+                marketPrice = ticker?.price,
+            ),
+        )
+    val notional = OrderTicketValidation.notional(fields, ticker?.price)
     Column(
         Modifier.width(300.dp).fillMaxHeight().background(ArgentPanel).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

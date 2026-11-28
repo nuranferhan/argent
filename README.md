@@ -146,6 +146,20 @@ Linux/macOS için Bash karşılıkları `start.sh` ve `scripts/*.sh` altında bu
 
 Herkese açık kayıt güvenlik nedeniyle varsayılan olarak kapalıdır. Kayıt açmak istediğiniz ortamda `PUBLIC_SIGNUP_ENABLED=true` ayarlayın; kullanıcılar e-posta/şifre üzerinden TRADER hesabı oluşturabilir. Yeni hesaplara bir kez 25.000 USDT ve 500.000 TRY sanal nakit verilir; gerçek para veya çekim yoktur. Google girişi için Google Cloud OAuth istemci kimliklerini `.env` içindeki `GOOGLE_WEB_CLIENT_ID` (Android) ve `GOOGLE_DESKTOP_CLIENT_ID` (masaüstü) alanlarına girin. Admin davet akışı ayrıca korunur. Dış dağıtımda `ARGENT_PUBLISH_HOST=127.0.0.1` değerini koruyun ve HTTPS ters vekilini sunucu üzerinde gateway'e bağlayın; veritabanı ve mesajlaşma portlarını internete açmayın.
 
+## Terminal kısayolları
+
+Masaüstü terminalinde `F1` (veya `Ctrl/⌘ + /`) kısayol listesini açar. Emirler klavyeden gönderilmez; her emir emir bileti düğmesiyle onaylanır.
+
+| Kısayol | İşlev |
+| --- | --- |
+| `Ctrl/⌘ + 1…5` | Alt panel sekmeleri (Portföy, Açık emirler, İşlemlerim, Piyasa işleri, ARGENT AI) |
+| `Ctrl/⌘ + B` / `Ctrl/⌘ + Shift + S` | Alış / satış yönünü seç |
+| `Alt + ↓` / `Alt + ↑` | Sonraki / önceki enstrüman |
+| `Ctrl/⌘ + ,` | Ayarlar |
+| `Esc` | Yardımı veya Keşfet panelini kapat |
+
+Grafikte EMA, SMA 20/50, Bollinger, VWAP, MACD ve RSI 14 göstergeleri açılıp kapatılabilir. Terminal kurulum dosyaları (`.msi`, `.dmg`, `.deb`) GitHub Actions'taki **Terminal release** iş akışıyla üretilir; dosyalar henüz kod imzalı değildir, bu yüzden Windows SmartScreen ve macOS Gatekeeper ilk açılışta uyarı gösterir. Terminal testleri `./gradlew :argent-terminal:test` ile çalışır.
+
 ## Eşleştirme + ledger çekirdeği
 
 Çekirdek `argent-matching-core` modülünde yeniden kullanılabilir kütüphane olarak sunulur. PostgreSQL `DataSource` ve kalıcı olay sink'i vererek `ArgentMatchingCore` oluşturun; servis `ledger` ve `matchingEngine` sağlar. Gradle modül yayını:

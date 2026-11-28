@@ -241,12 +241,24 @@ internal fun Watchlist(
         return
     }
     var query by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
     val visible =
-        remember(instruments, query, favorites) {
-            WatchlistSupport.visible(instruments, query, favorites, { it.symbol }, { it.displayName })
+        remember(instruments, query, favorites, favoritesOnly) {
+            WatchlistSupport.visible(instruments, query, favorites, { it.symbol }, { it.displayName }, favoritesOnly)
         }
     Column(Modifier.width(240.dp).fillMaxHeight().background(ArgentPanel).padding(10.dp)) {
-        Text("PİYASALAR", color = ArgentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("PİYASALAR", color = ArgentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("${visible.size}/${instruments.size}", color = ArgentMuted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (favoritesOnly) "★" else "☆",
+                color = if (favoritesOnly) ArgentGold else ArgentMuted,
+                fontSize = 14.sp,
+                modifier = Modifier.clickable { favoritesOnly = !favoritesOnly },
+            )
+        }
         Spacer(Modifier.height(8.dp))
         BasicTextField(
             value = query,
@@ -269,7 +281,15 @@ internal fun Watchlist(
         )
         Spacer(Modifier.height(8.dp))
         if (visible.isEmpty()) {
-            Text(if (english) "No matching instrument." else "Eşleşen enstrüman yok.", color = ArgentMuted, fontSize = 11.sp)
+            Text(
+                if (favoritesOnly && query.isBlank()) {
+                    if (english) "No favorites yet. Tap ☆ on a row." else "Henüz favori yok. Satırdaki ☆ simgesine dokun."
+                } else {
+                    if (english) "No matching instrument." else "Eşleşen enstrüman yok."
+                },
+                color = ArgentMuted,
+                fontSize = 11.sp,
+            )
         }
         LazyColumn {
             items(visible, key = { it.symbol }) { ins ->

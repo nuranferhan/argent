@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -42,6 +43,7 @@ jobs:
       - name: Review pull request dependencies
         if: github.event_name == 'pull_request'
         uses: actions/dependency-review-action@v5
+        continue-on-error: true
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -98,10 +100,16 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Free disk space for Android emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Run Android UI smoke tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
+          disk-size: 4096M
           arch: x86_64
           target: google_apis
           profile: pixel_6

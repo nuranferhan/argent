@@ -1,6 +1,7 @@
 package com.argent.terminal
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,6 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,8 +100,56 @@ internal fun TradingDesk(
     var orderSubmitting by remember { mutableStateOf(false) }
     var orderRequestFingerprint by remember { mutableStateOf<String?>(null) }
     var orderRequestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
+    var helpOpen by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
     val loginRequiredMessage = guestLoginMessage()
 
+    fun applyShortcut(action: ShortcutAction): Boolean {
+        val tabIndex =
+            when (action) {
+                ShortcutAction.TAB_PORTFOLIO -> 0
+                ShortcutAction.TAB_OPEN_ORDERS -> 1
+                ShortcutAction.TAB_TRADES -> 2
+                ShortcutAction.TAB_MARKET_ACTIVITY -> 3
+                ShortcutAction.TAB_ASSISTANT -> 4
+                else -> null
+            }
+        if (tabIndex != null) {
+            exploreSection = null
+            tab = tabIndex
+            return true
+        }
+        when (action) {
+            ShortcutAction.SIDE_BUY, ShortcutAction.SIDE_SELL -> {
+                if (guestMode) return false
+                side = if (action == ShortcutAction.SIDE_BUY) "BUY" else "SELL"
+                price = ""
+            }
+            ShortcutAction.NEXT_SYMBOL, ShortcutAction.PREVIOUS_SYMBOL -> {
+                val step = if (action == ShortcutAction.NEXT_SYMBOL) 1 else -1
+                val next = TerminalShortcuts.cycleSymbol(instruments.map { it.symbol }, symbol, step) ?: return false
+                symbol = next
+                price = ""
+            }
+            ShortcutAction.OPEN_SETTINGS -> settingsOpen = true
+            ShortcutAction.TOGGLE_HELP -> helpOpen = !helpOpen
+            ShortcutAction.DISMISS -> {
+                if (helpOpen) {
+                    helpOpen = false
+                } else if (exploreSection != null) {
+                    exploreSection = null
+                } else {
+                    return false
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
     LaunchedEffect(Unit) {
         runCatching { instruments = api.instruments() }
     }
@@ -190,7 +242,18 @@ internal fun TradingDesk(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(ArgentBg)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(ArgentBg)
+            .onPreviewKeyEvent { event ->
+                val action = event.toChord()?.let(TerminalShortcuts::resolve)
+                action != null && applyShortcut(action)
+            }
+            .focusRequester(focusRequester)
+            .focusable(),
+    ) {
+        ShortcutHelpDialog(helpOpen) { helpOpen = false }
         TopBar(
             me, tickers, health, onLogout, api, symbol, scope, guestMode,
             onFlash = { flash = it },
@@ -198,6 +261,7 @@ internal fun TradingDesk(
             onWorkspaceClosed = onLogout,
             onSettings = { settingsOpen = true },
             onExplore = { exploreSection = it },
+            onShortcuts = { helpOpen = true },
         )
         flash?.let {
             Text(

@@ -24,18 +24,32 @@ dependencies {
     implementation("io.ktor:ktor-client-content-negotiation:3.0.1")
     implementation("io.ktor:ktor-client-websockets:3.0.1")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.0.1")
+
+    testImplementation("io.kotest:kotest-runner-junit5:5.9.1")
+    testImplementation("io.kotest:kotest-assertions-core:5.9.1")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 compose.desktop {
     application {
         mainClass = "com.argent.terminal.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Msi)
+            targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Argent"
             packageVersion = "1.0.7"
             description = "ARGENT Multi-Asset Trading Terminal"
             windows {
                 iconFile.set(project.file("src/main/resources/argent-icon.ico"))
+            }
+            linux {
+                iconFile.set(project.file("src/main/resources/argent-icon.png"))
+            }
+            macOS {
+                bundleID = "com.argent.terminal"
             }
         }
     }

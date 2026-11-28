@@ -65,6 +65,8 @@ internal fun ChartPanel(
     var showBollinger by remember(symbol) { mutableStateOf(false) }
     var showVwap by remember(symbol) { mutableStateOf(false) }
     var showMacd by remember(symbol) { mutableStateOf(false) }
+    var showSma by remember(symbol) { mutableStateOf(false) }
+    var showRsi by remember(symbol) { mutableStateOf(false) }
     val change = if (points.size >= 2) points.last() - points.first() else 0f
     val changePct = if (points.size >= 2 && points.first() != 0f) change / points.first() * 100f else 0f
     Column(
@@ -105,11 +107,17 @@ internal fun ChartPanel(
         val ema12 = remember(safePoints) { ChartIndicators.ema(safePoints, 12) }
         val ema26 = remember(safePoints) { ChartIndicators.ema(safePoints, 26) }
         val (bollingerUpper, bollingerLower) = remember(safePoints) { ChartIndicators.bollinger(safePoints) }
+        val sma20 = remember(safePoints) { ChartIndicators.sma(safePoints, 20) }
+        val sma50 = remember(safePoints) { ChartIndicators.sma(safePoints, 50) }
         val vwapValue = analysis?.vwap?.toFloatOrNull()?.takeIf(Float::isFinite)
         val overlays = buildList {
             if (showEma) {
                 add(PriceOverlay(ema12, ArgentGreen))
                 add(PriceOverlay(ema26, Color(0xFF4795FF)))
+            }
+            if (showSma) {
+                add(PriceOverlay(sma20, Color(0xFFFFB347)))
+                add(PriceOverlay(sma50, Color(0xFF5CE1E6)))
             }
             if (showBollinger) {
                 add(PriceOverlay(bollingerUpper, Color(0xFFBA85FF)))
@@ -123,9 +131,11 @@ internal fun ChartPanel(
         val axisValues = chartScale.axisValues
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             IndicatorToggle(if (language == "en") "EMA" else "EMA", showEma) { showEma = !showEma }
+            IndicatorToggle("SMA", showSma) { showSma = !showSma }
             IndicatorToggle(if (language == "en") "Bollinger" else "Bollinger", showBollinger) { showBollinger = !showBollinger }
             IndicatorToggle(if (language == "en") "VWAP" else "VWAP", showVwap, enabled = vwapValue != null) { showVwap = !showVwap }
             IndicatorToggle("MACD", showMacd) { showMacd = !showMacd }
+            IndicatorToggle("RSI", showRsi) { showRsi = !showRsi }
         }
         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(68.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -156,6 +166,20 @@ internal fun ChartPanel(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     lineColor = ArgentGreen,
                     gridColor = ArgentLine.copy(alpha = 0.45f),
+                )
+            }
+        }
+        if (showRsi) {
+            val rsiPoints = remember(safePoints) { ChartIndicators.rsi(safePoints) }
+            val rsiGuides = remember(safePoints) { rsiGuideOverlays(rsiPoints.size) }
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("RSI 14", color = ArgentMuted, fontSize = 9.sp, modifier = Modifier.width(68.dp))
+                SharedPricePlot(
+                    points = rsiPoints,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    lineColor = Color(0xFF4795FF),
+                    gridColor = ArgentLine.copy(alpha = 0.45f),
+                    overlays = rsiGuides,
                 )
             }
         }
@@ -205,6 +229,13 @@ internal fun ChartPanel(
         )
     }
 }
+
+/** Dotted reference levels for the RSI pane: 30 (oversold) and 70 (overbought). */
+private fun rsiGuideOverlays(size: Int): List<PriceOverlay> =
+    listOf(
+        PriceOverlay(List(size) { 30f }, ArgentGreen.copy(alpha = 0.55f)),
+        PriceOverlay(List(size) { 70f }, ArgentRed.copy(alpha = 0.55f)),
+    )
 
 @Composable
 private fun IndicatorToggle(

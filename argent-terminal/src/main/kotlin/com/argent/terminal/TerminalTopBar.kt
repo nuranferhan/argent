@@ -62,6 +62,7 @@ internal fun TopBar(
     onSettings: () -> Unit,
     onExplore: (String) -> Unit,
     onShortcuts: () -> Unit = {},
+    onPalette: () -> Unit = {},
 ) {
     var workspaceOpen by remember { mutableStateOf(false) }
     var exploreOpen by remember { mutableStateOf(false) }
@@ -117,6 +118,9 @@ internal fun TopBar(
             overflow = TextOverflow.Ellipsis,
         )
         TextButton(onClick = onSettings) { Text("Ayarlar", color = ArgentGold) }
+        TextButton(onClick = onPalette) {
+            Text(if (LocalUiLanguage.current == "en") "Command (Ctrl+K)" else "Komut (Ctrl+K)", color = ArgentGold)
+        }
         TextButton(onClick = onShortcuts) {
             Text(if (LocalUiLanguage.current == "en") "Shortcuts" else "Kısayollar", color = ArgentGold)
         }

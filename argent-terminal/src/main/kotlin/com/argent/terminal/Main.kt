@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,16 +26,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -58,11 +63,14 @@ import com.argent.client.core.MeResponse
 import com.argent.client.core.TickerDto
 import com.argent.terminal.ui.ArgentBg
 import com.argent.terminal.ui.ArgentGold
+import com.argent.terminal.ui.ArgentGreen
+import com.argent.terminal.ui.ArgentRed
 import com.argent.terminal.ui.ArgentMuted
 import com.argent.terminal.ui.ArgentPanel
 import com.argent.terminal.ui.ArgentPanelAlt
 import com.argent.terminal.ui.ArgentSilver
 import com.argent.terminal.ui.ArgentTheme
+import kotlinx.coroutines.delay
 import java.util.prefs.Preferences
 import androidx.compose.material3.Text as MaterialText
 
@@ -219,8 +227,11 @@ internal fun Watchlist(
     instruments: List<InstrumentDto>,
     tickers: Map<String, TickerDto>,
     selected: String,
+    favorites: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
     onSelect: (String) -> Unit,
 ) {
+    val english = LocalUiLanguage.current == "en"
     if (instruments.isEmpty()) {
         Column(Modifier.fillMaxSize().background(ArgentPanel).padding(10.dp)) {
             Text("PİYASALAR", color = ArgentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -229,12 +240,43 @@ internal fun Watchlist(
         }
         return
     }
-    Column(Modifier.width(228.dp).fillMaxHeight().background(ArgentPanel).padding(10.dp)) {
+    var query by remember { mutableStateOf("") }
+    val visible =
+        remember(instruments, query, favorites) {
+            WatchlistSupport.visible(instruments, query, favorites, { it.symbol }, { it.displayName })
+        }
+    Column(Modifier.width(240.dp).fillMaxHeight().background(ArgentPanel).padding(10.dp)) {
         Text("PİYASALAR", color = ArgentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            textStyle = TextStyle(color = ArgentSilver, fontSize = 12.sp),
+            cursorBrush = SolidColor(ArgentGold),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .background(ArgentPanelAlt, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text(if (english) "Search symbol or name" else "Sembol veya isim ara", color = ArgentMuted, fontSize = 12.sp)
+                    }
+                    inner()
+                }
+            },
+        )
+        Spacer(Modifier.height(8.dp))
+        if (visible.isEmpty()) {
+            Text(if (english) "No matching instrument." else "Eşleşen enstrüman yok.", color = ArgentMuted, fontSize = 11.sp)
+        }
         LazyColumn {
-            items(instruments) { ins ->
-                val px = tickers[ins.symbol]?.price ?: "—"
+            items(visible, key = { it.symbol }) { ins ->
+                val ticker = tickers[ins.symbol]
+                val px = ticker?.price ?: "—"
+                val change = WatchlistSupport.changePercent(ticker?.dailyChangePercent)
+                val isFavorite = ins.symbol in favorites
                 val bg = if (ins.symbol == selected) ArgentPanelAlt else Color.Transparent
                 Row(
                     Modifier.fillMaxWidth().background(
@@ -242,7 +284,14 @@ internal fun Watchlist(
                         RoundedCornerShape(6.dp),
                     ).clickable { onSelect(ins.symbol) }.padding(8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        if (isFavorite) "★" else "☆",
+                        color = if (isFavorite) ArgentGold else ArgentMuted,
+                        fontSize = 14.sp,
+                        modifier = Modifier.clickable { onToggleFavorite(ins.symbol) }.padding(end = 8.dp),
+                    )
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(ins.symbol, color = ArgentSilver, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text(
@@ -253,18 +302,53 @@ internal fun Watchlist(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
-                        compact(px),
-                        color = ArgentGold,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.widthIn(min = 64.dp),
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        FlashingPrice(px)
+                        change?.let { (text, direction) ->
+                            Text(
+                                text,
+                                color = if (direction > 0) ArgentGreen else if (direction < 0) ArgentRed else ArgentMuted,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** Price text that briefly turns green or red when the latest tick moved up or down. */
+@Composable
+private fun FlashingPrice(price: String) {
+    var previous by remember { mutableStateOf(price) }
+    var direction by remember { mutableStateOf(0) }
+    LaunchedEffect(price) {
+        val before = previous.toBigDecimalOrNull()
+        val now = price.toBigDecimalOrNull()
+        if (before != null && now != null) direction = now.compareTo(before)
+        previous = price
+        if (direction != 0) {
+            delay(700)
+            direction = 0
+        }
+    }
+    Text(
+        compact(price),
+        color =
+            when {
+                direction > 0 -> ArgentGreen
+                direction < 0 -> ArgentRed
+                else -> ArgentGold
+            },
+        fontFamily = FontFamily.Monospace,
+        fontSize = 12.sp,
+        maxLines = 1,
+        softWrap = false,
+        textAlign = TextAlign.End,
+        modifier = Modifier.widthIn(min = 64.dp),
+    )
 }

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.argent.client.core.ChartGeometry
-import com.argent.client.core.DepthLevelDto
 import com.argent.client.core.OrderBookDto
 import com.argent.client.core.TechnicalAnalysisDto
 import com.argent.client.core.TickerDto
@@ -155,6 +154,8 @@ internal fun ChartPanel(
                 gridColor = ArgentLine.copy(alpha = 0.65f),
                 fillColor = ArgentGold,
                 overlays = overlays,
+                crosshair = true,
+                lastPriceTag = true,
             )
         }
         if (showMacd) {
@@ -166,6 +167,7 @@ internal fun ChartPanel(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     lineColor = ArgentGreen,
                     gridColor = ArgentLine.copy(alpha = 0.45f),
+                    crosshair = true,
                 )
             }
         }
@@ -180,6 +182,7 @@ internal fun ChartPanel(
                     lineColor = Color(0xFF4795FF),
                     gridColor = ArgentLine.copy(alpha = 0.45f),
                     overlays = rsiGuides,
+                    crosshair = true,
                 )
             }
         }
@@ -276,19 +279,22 @@ internal fun OrderBookPanel(
     onPrice: (String) -> Unit,
 ) {
     val english = LocalUiLanguage.current == "en"
-    val maxQty = (book.bids + book.asks).maxOfOrNull { it.quantity.toFloatOrNull() ?: 0f } ?: 1f
+    val bids = remember(book.bids) { OrderBookAnalytics.ranked(book.bids, descending = true) }
+    val asks = remember(book.asks) { OrderBookAnalytics.ranked(book.asks, descending = false) }
+    val stats = remember(book) { OrderBookAnalytics.stats(book) }
+    val maxCumulative = maxOf(bids.lastOrNull()?.cumulative ?: 0.0, asks.lastOrNull()?.cumulative ?: 0.0).toFloat()
     Row(Modifier.fillMaxWidth().height(300.dp).padding(8.dp)) {
         BookSide(
             if (english) "BUY" else "ALIŞ",
-            book.bids,
+            bids,
             ArgentGreen,
             ArgentGreenDim,
-            maxQty,
+            maxCumulative,
             Modifier.weight(1f),
             onPrice,
         )
         Column(
-            Modifier.width(88.dp).fillMaxHeight().padding(horizontal = 6.dp),
+            Modifier.width(112.dp).fillMaxHeight().padding(horizontal = 6.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -300,13 +306,43 @@ internal fun OrderBookPanel(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             )
+            Text(
+                OrderBookAnalytics.formatPercent(stats.spreadPercent),
+                color = ArgentMuted,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("MID", color = ArgentMuted, fontSize = 10.sp)
+            Text(
+                OrderBookAnalytics.formatMid(stats.mid),
+                color = ArgentSilver,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                maxLines = 1,
+            )
+            stats.bidShare?.let { share ->
+                val bidWeight = share.toFloat().coerceIn(0.02f, 0.98f)
+                Spacer(Modifier.height(10.dp))
+                Text(if (english) "IMBALANCE" else "DENGE", color = ArgentMuted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth().height(5.dp).padding(vertical = 1.dp)) {
+                    Box(Modifier.weight(bidWeight).fillMaxHeight().background(ArgentGreen))
+                    Box(Modifier.weight(1f - bidWeight).fillMaxHeight().background(ArgentRed))
+                }
+                Text(
+                    String.format(Locale.US, "%.0f%% / %.0f%%", share * 100.0, (1.0 - share) * 100.0),
+                    color = ArgentMuted,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                )
+            }
         }
         BookSide(
             if (english) "SELL" else "SATIŞ",
-            book.asks,
+            asks,
             ArgentRed,
             ArgentRedDim,
-            maxQty,
+            maxCumulative,
             Modifier.weight(1f),
             onPrice,
         )
@@ -316,10 +352,10 @@ internal fun OrderBookPanel(
 @Composable
 internal fun BookSide(
     title: String,
-    levels: List<DepthLevelDto>,
+    levels: List<BookLevel>,
     color: Color,
     bar: Color,
-    maxQty: Float,
+    maxCumulative: Float,
     modifier: Modifier,
     onPrice: (String) -> Unit,
 ) {
@@ -346,11 +382,12 @@ internal fun BookSide(
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f),
             )
+            Text("Σ", color = ArgentMuted, fontSize = 10.sp, modifier = Modifier.width(54.dp))
             Text("#", color = ArgentMuted, fontSize = 10.sp, modifier = Modifier.width(28.dp))
         }
         LazyColumn {
-            items(levels) { lvl ->
-                val frac = ((lvl.quantity.toFloatOrNull() ?: 0f) / maxQty.coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+            itemsIndexed(levels) { index, lvl ->
+                val frac = (lvl.cumulative.toFloat() / maxCumulative.coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
                 Box(Modifier.fillMaxWidth().clickable { onPrice(lvl.price) }.padding(vertical = 1.dp)) {
                     Canvas(Modifier.matchParentSize()) {
                         drawRect(
@@ -365,6 +402,7 @@ internal fun BookSide(
                             color = color,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
+                            fontWeight = if (index == 0) FontWeight.Bold else null,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
@@ -373,6 +411,14 @@ internal fun BookSide(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
                             modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            OrderBookAnalytics.formatSize(lvl.cumulative),
+                            color = ArgentMuted,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            modifier = Modifier.width(54.dp),
                         )
                         Text(
                             lvl.orderCount.toString(),

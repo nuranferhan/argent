@@ -36,6 +36,7 @@ internal fun KeyEvent.toChord(): KeyChord? {
             Key.Five -> "5"
             Key.B -> "B"
             Key.S -> "S"
+            Key.K -> "K"
             Key.DirectionDown -> "Down"
             Key.DirectionUp -> "Up"
             Key.Comma -> ","

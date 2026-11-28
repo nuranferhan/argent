@@ -13,6 +13,7 @@ internal enum class ShortcutAction {
     PREVIOUS_SYMBOL,
     OPEN_SETTINGS,
     TOGGLE_HELP,
+    OPEN_PALETTE,
     DISMISS,
 }
 
@@ -42,6 +43,7 @@ internal object TerminalShortcuts {
             KeyChord(",", command = true) to ShortcutAction.OPEN_SETTINGS,
             KeyChord("/", command = true) to ShortcutAction.TOGGLE_HELP,
             KeyChord("F1") to ShortcutAction.TOGGLE_HELP,
+            KeyChord("K", command = true) to ShortcutAction.OPEN_PALETTE,
             KeyChord("Escape") to ShortcutAction.DISMISS,
         )
 
@@ -52,6 +54,7 @@ internal object TerminalShortcuts {
             ShortcutHelp("Ctrl/⌘ + Shift + S", "Satış yönünü seç", "Select sell side"),
             ShortcutHelp("Alt + ↓ / ↑", "Sonraki / önceki enstrüman", "Next / previous instrument"),
             ShortcutHelp("Ctrl/⌘ + ,", "Ayarları aç", "Open settings"),
+            ShortcutHelp("Ctrl/⌘ + K", "Komut paleti: sembol veya komut ara", "Command palette: find a symbol or command"),
             ShortcutHelp("F1 veya Ctrl/⌘ + /", "Bu yardımı aç/kapat", "Toggle this help"),
             ShortcutHelp("Esc", "Yardımı veya Keşfet panelini kapat", "Close help or the Explore panel"),
         )

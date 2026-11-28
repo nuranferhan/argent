@@ -75,7 +75,7 @@ internal fun TradingDesk(
 ) {
     val scope = rememberCoroutineScope()
     var instruments by remember { mutableStateOf(listOf<InstrumentDto>()) }
-    var symbol by remember { mutableStateOf("THYAO") }
+    var symbol by remember { mutableStateOf(TerminalPrefs.lastSymbol()) }
     var book by remember { mutableStateOf(OrderBookDto(symbol)) }
     var technicalAnalysis by remember { mutableStateOf<TechnicalAnalysisDto?>(null) }
     val tickers = remember { mutableStateMapOf<String, TickerDto>() }
@@ -85,7 +85,9 @@ internal fun TradingDesk(
     var fills by remember { mutableStateOf(listOf<TradeDto>()) }
     var blotter by remember { mutableStateOf(listOf<TradeDto>()) }
     var tab by remember { mutableStateOf(0) }
-    var bottomDockHeight by remember { mutableStateOf(420.dp) }
+    var bottomDockHeight by remember { mutableStateOf(TerminalPrefs.dockHeightDp().dp) }
+    var favorites by remember { mutableStateOf(TerminalPrefs.favorites()) }
+    var paletteOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var exploreSection by remember { mutableStateOf<String?>(null) }
     var side by remember { mutableStateOf("BUY") }
@@ -133,6 +135,7 @@ internal fun TradingDesk(
             }
             ShortcutAction.OPEN_SETTINGS -> settingsOpen = true
             ShortcutAction.TOGGLE_HELP -> helpOpen = !helpOpen
+            ShortcutAction.OPEN_PALETTE -> paletteOpen = !paletteOpen
             ShortcutAction.DISMISS -> {
                 if (helpOpen) {
                     helpOpen = false
@@ -147,11 +150,44 @@ internal fun TradingDesk(
         return true
     }
 
+    fun runPaletteCommand(id: String) {
+        paletteOpen = false
+        when {
+            id.startsWith(CommandPaletteLogic.SYMBOL_PREFIX) -> {
+                symbol = id.removePrefix(CommandPaletteLogic.SYMBOL_PREFIX)
+                price = ""
+            }
+            id.startsWith(CommandPaletteLogic.TAB_PREFIX) -> {
+                id.removePrefix(CommandPaletteLogic.TAB_PREFIX).toIntOrNull()?.let {
+                    exploreSection = null
+                    tab = it
+                }
+            }
+            id.startsWith(CommandPaletteLogic.EXPLORE_PREFIX) ->
+                exploreSection = id.removePrefix(CommandPaletteLogic.EXPLORE_PREFIX)
+            id == CommandPaletteLogic.SIDE_BUY -> applyShortcut(ShortcutAction.SIDE_BUY)
+            id == CommandPaletteLogic.SIDE_SELL -> applyShortcut(ShortcutAction.SIDE_SELL)
+            id == CommandPaletteLogic.SETTINGS -> settingsOpen = true
+            id == CommandPaletteLogic.HELP -> helpOpen = true
+        }
+        runCatching { focusRequester.requestFocus() }
+    }
+
     LaunchedEffect(Unit) {
         runCatching { focusRequester.requestFocus() }
     }
     LaunchedEffect(Unit) {
-        runCatching { instruments = api.instruments() }
+        runCatching { api.instruments() }.onSuccess { loaded ->
+            instruments = loaded
+            if (loaded.isNotEmpty() && loaded.none { it.symbol == symbol }) symbol = loaded.first().symbol
+        }
+    }
+    LaunchedEffect(symbol) {
+        TerminalPrefs.saveLastSymbol(symbol)
+    }
+    LaunchedEffect(bottomDockHeight) {
+        delay(400)
+        TerminalPrefs.saveDockHeightDp(bottomDockHeight.value)
     }
     LaunchedEffect(symbol) {
         chart.clear()
@@ -254,6 +290,16 @@ internal fun TradingDesk(
             .focusable(),
     ) {
         ShortcutHelpDialog(helpOpen) { helpOpen = false }
+        if (paletteOpen) {
+            CommandPaletteDialog(
+                entries = CommandPaletteLogic.entries(instruments, LocalUiLanguage.current == "en", guestMode),
+                onDismiss = {
+                    paletteOpen = false
+                    runCatching { focusRequester.requestFocus() }
+                },
+                onSelect = { runPaletteCommand(it) },
+            )
+        }
         TopBar(
             me, tickers, health, onLogout, api, symbol, scope, guestMode,
             onFlash = { flash = it },
@@ -262,6 +308,7 @@ internal fun TradingDesk(
             onSettings = { settingsOpen = true },
             onExplore = { exploreSection = it },
             onShortcuts = { helpOpen = true },
+            onPalette = { paletteOpen = true },
         )
         flash?.let {
             Text(
@@ -273,7 +320,16 @@ internal fun TradingDesk(
             )
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            Watchlist(instruments, tickers, symbol) {
+            Watchlist(
+                instruments = instruments,
+                tickers = tickers,
+                selected = symbol,
+                favorites = favorites,
+                onToggleFavorite = { toggled ->
+                    favorites = WatchlistSupport.toggle(favorites, toggled)
+                    TerminalPrefs.saveFavorites(favorites)
+                },
+            ) {
                 symbol = it
                 price = ""
             }
@@ -407,6 +463,13 @@ internal fun TradingDesk(
             onHeightChange = { bottomDockHeight = it },
             onClose = { exploreSection = null },
             onFlash = { flash = it },
+        )
+        TerminalStatusBar(
+            symbol = symbol,
+            health = health,
+            user = if (guestMode) guestLabel() else me.displayName,
+            instrumentCount = instruments.size,
+            livePriceCount = tickers.size,
         )
     }
 }

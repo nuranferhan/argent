@@ -30,7 +30,7 @@ public class OrderBookJmhBenchmark {
             book.match(new Order(
                 "maker-" + i, null, "seller-" + i, "BTCUSDT", OrderSide.SELL,
                 OrderType.LIMIT, Integer.toString(100 + i), "1", "0", "1",
-                com.argent.common.domain.OrderStatus.PENDING, 1L, 1L, i + 1L
+                com.argent.common.domain.OrderStatus.PENDING, 1L, 1L, i + 1L, null, false, null, null, null
             ));
         }
     }
@@ -41,7 +41,7 @@ public class OrderBookJmhBenchmark {
         return book.match(new Order(
             "taker-" + id, null, "buyer-" + id, "BTCUSDT", OrderSide.BUY,
             OrderType.LIMIT, "200", "100", "0", "100",
-            com.argent.common.domain.OrderStatus.PENDING, 2L, 2L, id + 100L
+            com.argent.common.domain.OrderStatus.PENDING, 2L, 2L, id + 100L, null, false, null, null, null
         ));
     }
 
@@ -51,7 +51,7 @@ public class OrderBookJmhBenchmark {
         return book.match(new Order(
             "bid-" + id, null, "buyer-" + id, "BTCUSDT", OrderSide.BUY,
             OrderType.LIMIT, "99", "1", "0", "1",
-            com.argent.common.domain.OrderStatus.PENDING, 2L, 2L, id + 100L
+            com.argent.common.domain.OrderStatus.PENDING, 2L, 2L, id + 100L, null, false, null, null, null
         ));
     }
 
@@ -63,7 +63,7 @@ public class OrderBookJmhBenchmark {
         var result = state.book.match(new Order(
             "new-bid-" + id, null, "new-buyer-" + id, "BTCUSDT", OrderSide.BUY,
             OrderType.LIMIT, "99", "1", "0", "1",
-            com.argent.common.domain.OrderStatus.PENDING, 2L, 2L, id + 10_000L
+            com.argent.common.domain.OrderStatus.PENDING, 2L, 2L, id + 10_000L, null, false, null, null, null
         ), undo);
         state.book.rollback(undo);
         return result;
@@ -86,7 +86,7 @@ public class OrderBookJmhBenchmark {
                 book.match(new Order(
                     "seed-" + i, null, "maker-" + i, "BTCUSDT", OrderSide.BUY,
                     OrderType.LIMIT, "99", "1", "0", "1",
-                    com.argent.common.domain.OrderStatus.PENDING, 1L, 1L, i + 1L
+                    com.argent.common.domain.OrderStatus.PENDING, 1L, 1L, i + 1L, null, false, null, null, null
                 ));
             }
         }

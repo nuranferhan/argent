@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/nuranferhan/argent/actions/workflows/ci.yml/badge.svg)](https://github.com/nuranferhan/argent/actions/workflows/ci.yml)  **Kotlin · Ktor · PostgreSQL · Redis · RabbitMQ · Compose Desktop · Android · Docker**
 > **Güncel sürüm:**
-[▶️ ARGENT videosu v.2 (27.11.26)](https://drive.google.com/file/d/1M4eD6zcNtsC-pBTG_un-pzXYe31tpteN/view?usp=sharing)
+[▶️ ARGENT videosu v.2 (05.12.26)](https://drive.google.com/file/d/1M4eD6zcNtsC-pBTG_un-pzXYe31tpteN/view?usp=sharing)
 
 > **Eski sürümler:**
 [▶️ ARGENT videosu v.1 (06.11.26)](https://drive.google.com/file/d/1ggblq9ZRIR5iLo2keZh55Y5WGbn2pvzC/view?usp=sharing)
@@ -145,6 +145,17 @@ Linux/macOS için Bash karşılıkları `start.sh` ve `scripts/*.sh` altında bu
 Ücretsiz bulut VM üzerinde Gateway dağıtımı için [ücretsiz altyapı kılavuzuna](docs/free-gateway-deployment.md) bakın. Prometheus ve Grafana varsayılan Compose başlatmasına dahil değildir; gerektiğinde `--profile observability` ile ayrıca açılır.
 
 Herkese açık kayıt güvenlik nedeniyle varsayılan olarak kapalıdır. Kayıt açmak istediğiniz ortamda `PUBLIC_SIGNUP_ENABLED=true` ayarlayın; kullanıcılar e-posta/şifre üzerinden TRADER hesabı oluşturabilir. Yeni hesaplara bir kez 25.000 USDT ve 500.000 TRY sanal nakit verilir; gerçek para veya çekim yoktur. Google girişi için Google Cloud OAuth istemci kimliklerini `.env` içindeki `GOOGLE_WEB_CLIENT_ID` (Android) ve `GOOGLE_DESKTOP_CLIENT_ID` (masaüstü) alanlarına girin. Admin davet akışı ayrıca korunur. Dış dağıtımda `ARGENT_PUBLISH_HOST=127.0.0.1` değerini koruyun ve HTTPS ters vekilini sunucu üzerinde gateway'e bağlayın; veritabanı ve mesajlaşma portlarını internete açmayın.
+
+## Terminal profesyonel araçları
+
+- **Komut satırı** (`Ctrl/⌘ + K`): `al 10 BTCUSDT @ 65000`, `sat 50% mkt`, `sat 5 stop 240 limit 238`, `kapat THYAO`, `kapat hepsi`, `iptal hepsi`, `alarm BTCUSDT üst 70000`, `risk 1% stop 64000 hedef 70000`, `tf 5m`, `mum`, `export emirler`. Emir komutları yalnızca bileti doldurur; gönderim emir düğmesiyle yapılır.
+- **Pozisyonlar** (`Ctrl/⌘ + 6`): anlık açık K/Z, yüzde, ağırlık, tek tıkla kapatma, tümünü kapatma ve tüm emirleri iptal.
+- **Time & Sales** (`Ctrl/⌘ + 7`): alıcı/satıcı yönü, delta, VWAP, işlem/dk ve büyük işlem vurgusu.
+- **Risk hesaplayıcı**: bilet üzerindeki `Risk` düğmesi; özkaynak yüzdesi ve stop mesafesinden lot hesaplar, risk/ödül gösterir.
+- **Emir onayı ve koruma**: gönderimden önce özet, fiyat sapması, stop tetik, büyük emir ve defter kayması uyarıları. `onay kapat`, `koruma sapma 5`, `koruma boyut 25`, `koruma kayma 1`.
+- **Mum grafik**: 15sn/1dk/5dk/15dk/1sa zaman dilimleri, Heikin-Ashi ve göstergeler.
+- **Bildirimler**: emir dolumu/ret ve fiyat alarmı için masaüstü bildirimi (`bildirim aç|kapat`).
+- **CSV dışa aktarım**: emirler, işlemler ve pozisyonlar `~/ARGENT/exports` altına yazılır.
 
 ## Terminal kısayolları
 

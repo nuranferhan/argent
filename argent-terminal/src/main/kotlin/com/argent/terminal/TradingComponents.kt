@@ -5,6 +5,7 @@ import com.argent.client.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.argent.client.core.ChartGeometry
@@ -58,6 +63,13 @@ internal fun ChartPanel(
     points: List<Float>,
     book: OrderBookDto,
     analysis: TechnicalAnalysisDto?,
+    ticks: List<TickPoint> = emptyList(),
+    candleMode: Boolean = false,
+    timeframeSeconds: Int = 60,
+    onCandleMode: (Boolean) -> Unit = {},
+    onTimeframe: (Int) -> Unit = {},
+    expanded: Boolean = false,
+    onExpand: () -> Unit = {},
 ) {
     val language = LocalUiLanguage.current
     var showEma by remember(symbol) { mutableStateOf(false) }
@@ -69,12 +81,10 @@ internal fun ChartPanel(
     val change = if (points.size >= 2) points.last() - points.first() else 0f
     val changePct = if (points.size >= 2 && points.first() != 0f) change / points.first() * 100f else 0f
     Column(
-        Modifier.fillMaxWidth().height(
-            360.dp,
-        ).padding(8.dp).background(ArgentPanel, RoundedCornerShape(8.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().height(if (expanded) 760.dp else 360.dp).padding(8.dp).background(ArgentPanel, RoundedCornerShape(8.dp)).padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(symbol, color = ArgentSilver, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Text(symbol, color = ArgentSilver, fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
             Spacer(Modifier.width(12.dp))
             Text(ticker?.price ?: "—", color = ArgentGold, fontFamily = FontFamily.Monospace, fontSize = 24.sp)
             Spacer(Modifier.width(12.dp))
@@ -93,9 +103,14 @@ internal fun ChartPanel(
                     book.bestAsk ?: ticker?.ask ?: "—",
                 ),
                 color = ArgentMuted,
-                fontSize = 12.sp,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 120.dp),
             )
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onExpand) { Text(if (expanded) "Kapat" else "⛶", color = ArgentGold) }
         }
         Spacer(Modifier.height(8.dp))
         val pointSnapshot = points.toList()
@@ -103,11 +118,20 @@ internal fun ChartPanel(
             pointSnapshot.ifEmpty {
                 listOfNotNull(ticker?.price?.toFloatOrNull()?.takeIf(Float::isFinite))
             }
-        val ema12 = remember(safePoints) { ChartIndicators.ema(safePoints, 12) }
-        val ema26 = remember(safePoints) { ChartIndicators.ema(safePoints, 26) }
-        val (bollingerUpper, bollingerLower) = remember(safePoints) { ChartIndicators.bollinger(safePoints) }
-        val sma20 = remember(safePoints) { ChartIndicators.sma(safePoints, 20) }
-        val sma50 = remember(safePoints) { ChartIndicators.sma(safePoints, 50) }
+        var heikin by remember(symbol) { mutableStateOf(false) }
+        val tickSnapshot = ticks.toList()
+        val candles =
+            remember(tickSnapshot.size, tickSnapshot.lastOrNull(), timeframeSeconds, heikin) {
+                val raw = CandleAggregator.aggregate(tickSnapshot, timeframeSeconds)
+                CandleAggregator.truncate(if (heikin) CandleAggregator.heikinAshi(raw) else raw, 240)
+            }
+        val useCandles = candleMode && candles.isNotEmpty()
+        val series = if (useCandles) CandleAggregator.closes(candles) else safePoints
+        val ema12 = remember(series) { ChartIndicators.ema(series, 12) }
+        val ema26 = remember(series) { ChartIndicators.ema(series, 26) }
+        val (bollingerUpper, bollingerLower) = remember(series) { ChartIndicators.bollinger(series) }
+        val sma20 = remember(series) { ChartIndicators.sma(series, 20) }
+        val sma50 = remember(series) { ChartIndicators.sma(series, 50) }
         val vwapValue = analysis?.vwap?.toFloatOrNull()?.takeIf(Float::isFinite)
         val overlays = buildList {
             if (showEma) {
@@ -122,19 +146,35 @@ internal fun ChartPanel(
                 add(PriceOverlay(bollingerUpper, Color(0xFFBA85FF)))
                 add(PriceOverlay(bollingerLower, Color(0xFFBA85FF)))
             }
-            if (showVwap && vwapValue != null) add(PriceOverlay(List(safePoints.size) { vwapValue }, ArgentRed))
+            if (showVwap && vwapValue != null) add(PriceOverlay(List(series.size) { vwapValue }, ArgentRed))
         }
-        val chartScale = remember(safePoints, overlays) {
-            ChartGeometry.scale(safePoints + overlays.flatMap { it.points.filter(Float::isFinite) })
+        val chartScale = remember(safePoints, candles, useCandles, overlays) {
+            val base = if (useCandles) candles.flatMap { listOf(it.high, it.low) } else safePoints
+            ChartGeometry.scale(base + overlays.flatMap { it.points.filter(Float::isFinite) })
         }
         val axisValues = chartScale.axisValues
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             IndicatorToggle(if (language == "en") "EMA" else "EMA", showEma) { showEma = !showEma }
             IndicatorToggle("SMA", showSma) { showSma = !showSma }
             IndicatorToggle(if (language == "en") "Bollinger" else "Bollinger", showBollinger) { showBollinger = !showBollinger }
             IndicatorToggle(if (language == "en") "VWAP" else "VWAP", showVwap, enabled = vwapValue != null) { showVwap = !showVwap }
             IndicatorToggle("MACD", showMacd) { showMacd = !showMacd }
             IndicatorToggle("RSI", showRsi) { showRsi = !showRsi }
+            Spacer(Modifier.width(8.dp))
+            IndicatorToggle(if (language == "en") "Candles" else "Mum", candleMode) { onCandleMode(!candleMode) }
+            if (candleMode) {
+                IndicatorToggle("HA", heikin) { heikin = !heikin }
+                CandleAggregator.timeframes.forEach { seconds ->
+                    IndicatorToggle(CommandLine.timeframeLabel(seconds), timeframeSeconds == seconds) { onTimeframe(seconds) }
+                }
+            }
+        }
+        if (candleMode && candles.isEmpty()) {
+            Text(
+                if (language == "en") "Waiting for timestamped ticks to build candles…" else "Mum oluşturmak için zaman damgalı veri bekleniyor…",
+                color = ArgentMuted,
+                fontSize = 9.sp,
+            )
         }
         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(68.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -147,19 +187,32 @@ internal fun ChartPanel(
                     )
                 }
             }
-            SharedPricePlot(
-                points = safePoints,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                lineColor = ArgentGold,
-                gridColor = ArgentLine.copy(alpha = 0.65f),
-                fillColor = ArgentGold,
-                overlays = overlays,
-                crosshair = true,
-                lastPriceTag = true,
-            )
+            if (useCandles) {
+                CandleChart(
+                    candles = candles,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    upColor = ArgentGreen,
+                    downColor = ArgentRed,
+                    gridColor = ArgentLine.copy(alpha = 0.65f),
+                    tagColor = ArgentGold,
+                    overlays = overlays,
+                    timeframeSeconds = timeframeSeconds,
+                )
+            } else {
+                SharedPricePlot(
+                    points = safePoints,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    lineColor = ArgentGold,
+                    gridColor = ArgentLine.copy(alpha = 0.65f),
+                    fillColor = ArgentGold,
+                    overlays = overlays,
+                    crosshair = true,
+                    lastPriceTag = true,
+                )
+            }
         }
         if (showMacd) {
-            val macdPoints = remember(safePoints) { ChartIndicators.macd(safePoints) }
+            val macdPoints = remember(series) { ChartIndicators.macd(series) }
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("MACD", color = ArgentMuted, fontSize = 9.sp, modifier = Modifier.width(68.dp))
                 SharedPricePlot(
@@ -172,8 +225,8 @@ internal fun ChartPanel(
             }
         }
         if (showRsi) {
-            val rsiPoints = remember(safePoints) { ChartIndicators.rsi(safePoints) }
-            val rsiGuides = remember(safePoints) { rsiGuideOverlays(rsiPoints.size) }
+            val rsiPoints = remember(series) { ChartIndicators.rsi(series) }
+            val rsiGuides = remember(series) { rsiGuideOverlays(rsiPoints.size) }
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("RSI 14", color = ArgentMuted, fontSize = 9.sp, modifier = Modifier.width(68.dp))
                 SharedPricePlot(

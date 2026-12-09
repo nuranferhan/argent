@@ -7,6 +7,8 @@ internal enum class ShortcutAction {
     TAB_TRADES,
     TAB_MARKET_ACTIVITY,
     TAB_ASSISTANT,
+    TAB_POSITIONS,
+    TAB_TAPE,
     SIDE_BUY,
     SIDE_SELL,
     NEXT_SYMBOL,
@@ -36,6 +38,8 @@ internal object TerminalShortcuts {
             KeyChord("3", command = true) to ShortcutAction.TAB_TRADES,
             KeyChord("4", command = true) to ShortcutAction.TAB_MARKET_ACTIVITY,
             KeyChord("5", command = true) to ShortcutAction.TAB_ASSISTANT,
+            KeyChord("6", command = true) to ShortcutAction.TAB_POSITIONS,
+            KeyChord("7", command = true) to ShortcutAction.TAB_TAPE,
             KeyChord("B", command = true) to ShortcutAction.SIDE_BUY,
             KeyChord("S", command = true, shift = true) to ShortcutAction.SIDE_SELL,
             KeyChord("Down", alt = true) to ShortcutAction.NEXT_SYMBOL,
@@ -49,12 +53,12 @@ internal object TerminalShortcuts {
 
     val help: List<ShortcutHelp> =
         listOf(
-            ShortcutHelp("Ctrl/⌘ + 1…5", "Alt paneli sekmeleri", "Bottom dock tabs"),
+            ShortcutHelp("Ctrl/⌘ + 1…7", "Alt paneli sekmeleri (6 Pozisyonlar, 7 Time & Sales)", "Bottom dock tabs (6 Positions, 7 Time & Sales)"),
             ShortcutHelp("Ctrl/⌘ + B", "Alış yönünü seç", "Select buy side"),
             ShortcutHelp("Ctrl/⌘ + Shift + S", "Satış yönünü seç", "Select sell side"),
             ShortcutHelp("Alt + ↓ / ↑", "Sonraki / önceki enstrüman", "Next / previous instrument"),
             ShortcutHelp("Ctrl/⌘ + ,", "Ayarları aç", "Open settings"),
-            ShortcutHelp("Ctrl/⌘ + K", "Komut paleti: sembol veya komut ara", "Command palette: find a symbol or command"),
+            ShortcutHelp("Ctrl/⌘ + K", "Komut paleti ve komut satırı (örn. al 10 BTCUSDT @ 65000)", "Command palette and command line (e.g. buy 10 BTCUSDT @ 65000)"),
             ShortcutHelp("F1 veya Ctrl/⌘ + /", "Bu yardımı aç/kapat", "Toggle this help"),
             ShortcutHelp("Esc", "Yardımı veya Keşfet panelini kapat", "Close help or the Explore panel"),
         )

@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 internal fun PortfolioTab(
     p: PortfolioDto?,
     tickers: Map<String, TickerDto>,
+    instruments: List<InstrumentDto> = emptyList(),
 ) {
     if (p == null) {
         Text("Yükleniyor…", color = ArgentMuted, modifier = Modifier.padding(12.dp))
@@ -63,6 +64,8 @@ internal fun PortfolioTab(
                 modifier = Modifier.weight(1f),
             )
         }
+        Spacer(Modifier.height(8.dp))
+        PortfolioAllocationCard(p, tickers, instruments)
         p.usdValuation?.let { value ->
             Spacer(Modifier.height(8.dp))
             Text(
@@ -298,7 +301,7 @@ internal fun TradesTab(
 }
 
 @Composable
-private fun TerminalTradeJournalEditor(
+internal fun TerminalTradeJournalEditor(
     tradeId: String,
     api: ArgentApi,
     scope: kotlinx.coroutines.CoroutineScope,

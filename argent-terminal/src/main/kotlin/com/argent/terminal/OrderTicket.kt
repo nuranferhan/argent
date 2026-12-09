@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
@@ -55,6 +58,7 @@ internal fun Ticket(
     onQty: (String) -> Unit,
     onSubmit: () -> Unit,
     onOcoSubmit: () -> Unit,
+    onRiskCalculator: () -> Unit = {},
 ) {
     val fields = TicketFields(side, type, price, stopPrice, trailPercent, ocoPrices, qty)
     val validationMessage =
@@ -69,7 +73,7 @@ internal fun Ticket(
         )
     val notional = OrderTicketValidation.notional(fields, ticker?.price)
     Column(
-        Modifier.width(300.dp).fillMaxHeight().background(ArgentPanel).padding(14.dp),
+        Modifier.width(280.dp).fillMaxHeight().background(ArgentPanel).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("EMİR  $symbol", color = ArgentSilver, fontWeight = FontWeight.Bold)
@@ -81,7 +85,7 @@ internal fun Ticket(
             Spacer(Modifier.width(8.dp))
             Chip("SAT", side == "SELL", ArgentRed) { onSide("SELL") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("LIMIT", "MARKET", "IOC", "FOK", "STOP", "STOP_LIMIT", "TRAILING_STOP", "OCO", "BRACKET").forEach { t ->
                 Chip(t, type == t, ArgentGold) { onType(t) }
             }
@@ -93,7 +97,7 @@ internal fun Ticket(
             field(label, ocoPrices.getOrElse(index) { "" }, KeyboardType.Decimal) { onOcoPrice(index, it) }
         }
         field("Miktar", qty, KeyboardType.Decimal, onQty)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(
                 "+lot" to QuantityAction.PLUS_LOT,
                 "−lot" to QuantityAction.MINUS_LOT,
@@ -102,6 +106,7 @@ internal fun Ticket(
             ).forEach { (label, action) ->
                 Chip(label, false, ArgentGold) { onQty(QuantityMath.adjust(qty, instrument?.lotSize, action)) }
             }
+            Chip("Risk", false, ArgentGold, onRiskCalculator)
         }
         Text("Tahmini notional  $notional", color = ArgentMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         validationMessage?.let { Text(it, color = ArgentRed, fontSize = 11.sp) }

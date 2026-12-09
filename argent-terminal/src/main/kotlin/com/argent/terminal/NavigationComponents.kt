@@ -50,6 +50,7 @@ internal fun BottomDock(
     fills: List<TradeDto>,
     blotter: List<TradeDto>,
     tickers: Map<String, TickerDto>,
+    instruments: List<InstrumentDto>,
     api: ArgentApi,
     me: MeResponse,
     selectedSymbol: String,
@@ -62,6 +63,10 @@ internal fun BottomDock(
     guestMode: Boolean = false,
     onRequireLogin: () -> Unit = {},
     onFlash: (String) -> Unit,
+    quoteBySymbol: Map<String, String> = emptyMap(),
+    onSelectSymbol: (String) -> Unit = {},
+    onCommand: (TerminalCommand) -> Unit = {},
+    assistantViewModel: com.argent.client.core.AssistantViewModel? = null,
 ) {
     val currentHeight = rememberUpdatedState(height)
     val updateHeight = rememberUpdatedState(onHeightChange)
@@ -85,31 +90,48 @@ internal fun BottomDock(
             Box(Modifier.width(42.dp).height(3.dp).background(ArgentMuted, RoundedCornerShape(50)))
         }
         TabRow(selectedTabIndex = tab, containerColor = ArgentPanel, contentColor = ArgentGold) {
-            listOf("Portföy", "Açık emirler", "İşlemlerim", "Piyasa işleri", "ARGENT AI").forEachIndexed { i, t ->
+            listOf("Portföy", "Açık emirler", "İşlemlerim", "Piyasa işleri", "ARGENT AI", "Pozisyonlar", "Time & Sales").forEachIndexed { i, t ->
                 val title =
                     when (i) {
                         0 -> if (LocalUiLanguage.current == "en") "Portfolio" else "Portföy"
                         1 -> if (LocalUiLanguage.current == "en") "Open orders" else "Açık emirler"
                         2 -> if (LocalUiLanguage.current == "en") "My trades" else "İşlemlerim"
                         3 -> if (LocalUiLanguage.current == "en") "Market activity" else "Piyasa işleri"
+                        5 -> if (LocalUiLanguage.current == "en") "Positions" else "Pozisyonlar"
+                        6 -> "Time & Sales"
                         else -> "ARGENT AI"
                     }
                 Tab(selected = tab == i, onClick = { onTab(i) }, text = { Text(title, fontSize = 12.sp) })
             }
         }
         when (tab) {
-            0 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else PortfolioTab(portfolio, tickers)
+            0 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else PortfolioTab(portfolio, tickers, instruments)
             1 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else OrdersTab(orders, api, scope, onFlash)
             2 -> if (guestMode) GuestAccessCard(onLogin = onRequireLogin) else TradesTab(fills, orders, api, scope, onFlash)
-            3 -> ExternalMarketsTab(api, scope, onFlash, blotter, marketRefreshSeconds, guestMode, onRequireLogin)
-            else ->
+            3 -> ExternalMarketsTab(api, scope, onFlash, blotter, marketRefreshSeconds, instruments, tickers, guestMode, onRequireLogin)
+            4 ->
                 if (guestMode) {
                     GuestAccessCard(
                         onLogin = onRequireLogin,
                     )
                 } else {
-                    AssistantTab(api, selectedSymbol, draftSide, draftType, draftQuantity, draftPrice, scope)
+                    AssistantTab(api, selectedSymbol, draftSide, draftType, draftQuantity, draftPrice, scope, assistantViewModel)
                 }
+            5 ->
+                if (guestMode) {
+                    GuestAccessCard(onLogin = onRequireLogin)
+                } else {
+                    PositionsTab(
+                        positions = portfolio?.positions.orEmpty(),
+                        tickers = tickers,
+                        quoteBySymbol = quoteBySymbol,
+                        openOrderCount = OrderSelection.cancellable(orders, null).size,
+                        selectedSymbol = selectedSymbol,
+                        onSelect = onSelectSymbol,
+                        onCommand = onCommand,
+                    )
+                }
+            else -> TimeAndSalesTab(selectedSymbol, blotter)
         }
     }
 }

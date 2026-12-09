@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -199,8 +201,10 @@ internal fun TickerMarquee(
             textMeasurer.measure(AnnotatedString(text), style = style, maxLines = 1, softWrap = false)
         }
     val contentWidth = layout.size.width.toFloat().coerceAtLeast(1f)
-    // Keep the tape calm and readable at roughly 8 dp/second.
-    val durationMillis = with(density) { (layout.size.width.toDp().value * 125f).toInt().coerceAtLeast(12_000) }
+    // Slow, calm tape: sabit hız (dp/sn). Değeri küçültmek şeridi yavaşlatır, büyütmek hızlandırır.
+    val speedDpPerSecond = 2.5f
+    val durationMillis =
+        with(density) { (layout.size.width.toDp().value / speedDpPerSecond * 1000f).toInt().coerceAtLeast(60_000) }
     val transition = rememberInfiniteTransition(label = "market ticker")
     val progress by transition.animateFloat(
         initialValue = 0f,
@@ -229,6 +233,7 @@ internal fun Watchlist(
     selected: String,
     favorites: Set<String> = emptySet(),
     onToggleFavorite: (String) -> Unit = {},
+    recents: List<String> = emptyList(),
     onSelect: (String) -> Unit,
 ) {
     val english = LocalUiLanguage.current == "en"
@@ -242,15 +247,33 @@ internal fun Watchlist(
     }
     var query by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
-    val visible =
-        remember(instruments, query, favorites, favoritesOnly) {
-            WatchlistSupport.visible(instruments, query, favorites, { it.symbol }, { it.displayName }, favoritesOnly)
-        }
+    var marketFilter by remember { mutableStateOf<String?>(null) }
+    val marketOptions = listOf(
+        null to if (english) "All" else "Tümü",
+        "CRYPTO" to if (english) "Crypto" else "Kripto",
+        "EQUITY" to "BIST",
+        "US_EQUITY" to if (english) "US" else "ABD",
+        "FUND" to if (english) "Funds" else "Fon",
+    )
+    val marketInstruments = remember(instruments, marketFilter) {
+        instruments.filter { marketFilter == null || it.assetClass == marketFilter }
+    }
+    var sort by remember { mutableStateOf(TerminalPrefs.watchlistSort()) }
+    val byChange = sort == WatchlistSort.GAINERS || sort == WatchlistSort.LOSERS
+    val ordered =
+        WatchlistSupport.sort(
+            marketInstruments,
+            sort,
+            { it.symbol },
+            { if (byChange) tickers[it.symbol]?.dailyChangePercent?.toDoubleOrNull()?.takeIf { value -> value.isFinite() } else null },
+        )
+    val visible = WatchlistSupport.visible(ordered, query, favorites, { it.symbol }, { it.displayName }, favoritesOnly)
+    val recentChips = recents.filter { symbol -> symbol != selected && instruments.any { it.symbol == symbol } }
     Column(Modifier.width(240.dp).fillMaxHeight().background(ArgentPanel).padding(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("PİYASALAR", color = ArgentMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            Text("${visible.size}/${instruments.size}", color = ArgentMuted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            Text("${visible.size}/${marketInstruments.size}", color = ArgentMuted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
             Spacer(Modifier.width(8.dp))
             Text(
                 if (favoritesOnly) "★" else "☆",
@@ -260,6 +283,52 @@ internal fun Watchlist(
             )
         }
         Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            marketOptions.forEach { (code, label) ->
+                Text(
+                    label,
+                    color = if (marketFilter == code) ArgentGold else ArgentMuted,
+                    fontSize = 10.sp,
+                    modifier = Modifier.background(if (marketFilter == code) ArgentGold.copy(alpha = 0.12f) else ArgentPanelAlt, RoundedCornerShape(5.dp))
+                        .clickable { marketFilter = code }
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "↕ " + (if (english) "Sort: " else "Sırala: ") + WatchlistSupport.sortLabel(sort, english),
+            color = if (sort != WatchlistSort.DEFAULT) ArgentGold else ArgentMuted,
+            fontSize = 10.sp,
+            modifier =
+                Modifier.clickable {
+                    sort = sort.next()
+                    TerminalPrefs.saveWatchlistSort(sort)
+                },
+        )
+        if (recentChips.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (english) "Recent" else "Son", color = ArgentMuted, fontSize = 10.sp)
+                recentChips.forEach { recentSymbol ->
+                    Text(
+                        recentSymbol,
+                        color = ArgentSilver,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier =
+                            Modifier.background(ArgentPanelAlt, RoundedCornerShape(5.dp))
+                                .clickable { onSelect(recentSymbol) }
+                                .padding(horizontal = 7.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(7.dp))
         BasicTextField(
             value = query,
             onValueChange = { query = it },

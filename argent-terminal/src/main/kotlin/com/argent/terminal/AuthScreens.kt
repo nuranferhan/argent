@@ -37,10 +37,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.argent.terminal.ui.ArgentBlue
@@ -213,6 +219,38 @@ internal fun SettingsDialog(
     }, dismissButton = { TextButton(onClick = ::cancel) { Text(if (lang == "en") "Cancel" else "İptal") } })
 }
 
+/**
+ * Giriş ekranındaki tüm yazı kutuları için ortak alan: etiket kutunun içinde başlar,
+ * tıklanınca (veya içinde metin varken) üst çizgiye çıkar. Diğer ekranlardaki [field] değişmedi.
+ */
+@Composable
+private fun LoginTextField(
+    label: String,
+    value: String,
+    password: Boolean = false,
+    onEnter: () -> Unit = {},
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+        shape = RoundedCornerShape(8.dp),
+        modifier =
+            Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.NumPadEnter)) {
+                    onEnter()
+                    true
+                } else {
+                    false
+                }
+            },
+        colors = fieldColors(),
+    )
+}
+
 @Composable
 internal fun LoginPane(
     api: ArgentApi,
@@ -228,6 +266,36 @@ internal fun LoginPane(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf("login") }
+
+    fun submit() {
+        if (busy) return
+        busy = true
+        error = null
+        api.baseUrl = host.trimEnd('/')
+        scope.launch {
+            try {
+                when (mode) {
+                    "register" -> api.register(email, password, name.ifBlank { email.substringBefore("@") })
+                    "invitation" ->
+                        api.registerFromInvitation(
+                            email,
+                            password,
+                            name.ifBlank { email.substringBefore("@") },
+                            invitationToken.trim(),
+                        )
+                    else -> api.login(email, password)
+                }
+                onAuthed(api.me())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message
+            } finally {
+                password = ""
+                busy = false
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
@@ -262,52 +330,18 @@ internal fun LoginPane(
                 color = ArgentMuted,
                 fontSize = 12.sp,
             )
-            field("Gateway", host) { host = it }
-            field("E-posta", email) { email = it }
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Şifre") },
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-                colors = fieldColors(),
-            )
+            LoginTextField("Gateway", host, onEnter = { submit() }) { host = it }
+            LoginTextField("E-posta", email, onEnter = { submit() }) { email = it }
+            LoginTextField("Şifre", password, password = true, onEnter = { submit() }) { password = it }
             if (mode != "login") {
                 Text("Yeni hesap şifresi en az 12 karakter olmalıdır.", color = ArgentMuted, fontSize = 11.sp)
             }
-            if (mode != "login") field("Görünen ad", name) { name = it }
-            if (mode == "invitation") field("Davet kodu", invitationToken) { invitationToken = it }
+            if (mode != "login") LoginTextField("Görünen ad", name, onEnter = { submit() }) { name = it }
+            if (mode == "invitation") LoginTextField("Davet kodu", invitationToken, onEnter = { submit() }) { invitationToken = it }
             error?.let { Text(it, color = ArgentRed, fontSize = 12.sp) }
             Button(
                 enabled = !busy,
-                onClick = {
-                    busy = true
-                    error = null
-                    api.baseUrl = host.trimEnd('/')
-                    scope.launch {
-                        try {
-                            when (mode) {
-                                "register" -> api.register(email, password, name.ifBlank { email.substringBefore("@") })
-                                "invitation" ->
-                                    api.registerFromInvitation(
-                                        email,
-                                        password,
-                                        name.ifBlank { email.substringBefore("@") },
-                                        invitationToken.trim(),
-                                    )
-                                else -> api.login(email, password)
-                            }
-                            onAuthed(api.me())
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (failure: Exception) {
-                            error = failure.message
-                        } finally {
-                            password = ""
-                            busy = false
-                        }
-                    }
-                },
+                onClick = { submit() },
                 modifier = Modifier.fillMaxWidth().height(46.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ArgentGold, contentColor = Color(0xFF111111)),
             ) {

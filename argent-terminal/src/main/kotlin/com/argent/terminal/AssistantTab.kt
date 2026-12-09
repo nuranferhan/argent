@@ -67,9 +67,10 @@ internal fun AssistantTab(
     draftQuantity: String,
     draftPrice: String,
     scope: kotlinx.coroutines.CoroutineScope,
+    sharedViewModel: AssistantViewModel? = null,
 ) {
     val language = LocalUiLanguage.current
-    val viewModel = remember { AssistantViewModel() }
+    val viewModel = sharedViewModel ?: remember { AssistantViewModel() }
     val messages = viewModel.messages
     val listState = rememberLazyListState()
     var prompt by remember { viewModel.prompt }

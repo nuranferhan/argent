@@ -42,6 +42,7 @@ import com.argent.terminal.ui.ArgentLine
 import com.argent.terminal.ui.ArgentMuted
 import com.argent.terminal.ui.ArgentPanel
 import com.argent.terminal.ui.ArgentPanelAlt
+import com.argent.terminal.ui.ArgentRed
 import com.argent.terminal.ui.ArgentSilver
 
 /** One selectable row in the command palette; [id] is interpreted by the trading desk. */
@@ -57,12 +58,13 @@ internal object CommandPaletteLogic {
     const val SYMBOL_PREFIX = "symbol:"
     const val TAB_PREFIX = "tab:"
     const val EXPLORE_PREFIX = "explore:"
+    const val COMMAND_PREFIX = "cmd:"
     const val SIDE_BUY = "side:BUY"
     const val SIDE_SELL = "side:SELL"
     const val SETTINGS = "settings"
     const val HELP = "help"
 
-    private val exploreSections = listOf("analysis", "reports", "community", "learn", "market_tools")
+    private val exploreSections = listOf("analysis", "reports", "journal", "market_tools", "learn")
 
     /** Higher is better; -1 means the entry does not match. A blank query matches everything with 0. */
     fun score(
@@ -110,9 +112,9 @@ internal object CommandPaletteLogic {
             }
             val tabs =
                 if (english) {
-                    listOf("Portfolio", "Open orders", "My trades", "Market activity", "ARGENT AI")
+                    listOf("Portfolio", "Open orders", "My trades", "Market activity", "ARGENT AI", "Positions", "Time & Sales")
                 } else {
-                    listOf("Portföy", "Açık emirler", "İşlemlerim", "Piyasa işleri", "ARGENT AI")
+                    listOf("Portföy", "Açık emirler", "İşlemlerim", "Piyasa işleri", "ARGENT AI", "Pozisyonlar", "Time & Sales")
                 }
             tabs.forEachIndexed { index, title ->
                 add(PaletteEntry("$TAB_PREFIX$index", title, if (english) "Bottom dock" else "Alt panel", "Ctrl+${index + 1}"))
@@ -127,6 +129,29 @@ internal object CommandPaletteLogic {
             }
         }
 
+    fun commandEntry(
+        query: String,
+        english: Boolean,
+    ): PaletteEntry? {
+        val parsed = CommandLine.parse(query, english) as? CommandParse.Ok ?: return null
+        return PaletteEntry(
+            id = COMMAND_PREFIX + query.trim(),
+            title = "▶ " + CommandLine.describe(parsed.command, english),
+            subtitle = if (english) "Command" else "Komut",
+            hint = "Enter",
+        )
+    }
+
+    fun commandError(
+        query: String,
+        english: Boolean,
+    ): String? =
+        if (query.trim().contains(' ')) {
+            (CommandLine.parse(query, english) as? CommandParse.Invalid)?.message
+        } else {
+            null
+        }
+
     fun exploreTitle(
         section: String,
         english: Boolean,
@@ -134,9 +159,9 @@ internal object CommandPaletteLogic {
         when (section) {
             "analysis" -> if (english) "Analysis" else "Analiz"
             "reports" -> if (english) "Reports" else "Raporlar"
-            "community" -> if (english) "Community" else "Topluluk"
+            "journal" -> if (english) "Trade journal" else "İşlem günlüğü"
             "learn" -> if (english) "Learn" else "Öğren"
-            else -> if (english) "Market tools" else "Piyasa araçları"
+            else -> if (english) "Screener & tools" else "Tarayıcı ve araçlar"
         }
 
     private fun isSubsequence(
@@ -160,7 +185,9 @@ internal fun CommandPaletteDialog(
     val english = LocalUiLanguage.current == "en"
     var query by remember { mutableStateOf("") }
     var cursor by remember { mutableStateOf(0) }
-    val results = remember(query, entries) { CommandPaletteLogic.rank(query, entries) }
+    val command = remember(query, english) { CommandPaletteLogic.commandEntry(query, english) }
+    val commandError = remember(query, english) { CommandPaletteLogic.commandError(query, english) }
+    val results = remember(query, entries, command) { listOfNotNull(command) + CommandPaletteLogic.rank(query, entries) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Dialog(onDismissRequest = onDismiss) {
@@ -202,6 +229,9 @@ internal fun CommandPaletteDialog(
                         }
                     },
             )
+            if (commandError != null && command == null) {
+                Text(commandError, color = ArgentRed, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
+            }
             if (results.isEmpty()) {
                 Text(
                     if (english) "No matching symbol or command." else "Eşleşen sembol veya komut yok.",
@@ -244,7 +274,7 @@ internal fun CommandPaletteDialog(
                 }
             }
             Text(
-                if (english) "↑↓ navigate · Enter run · Esc close" else "↑↓ gezin · Enter çalıştır · Esc kapat",
+                if (english) "↑↓ navigate · Enter run · Esc close · e.g. buy 10 BTCUSDT @ 65000" else "↑↓ gezin · Enter çalıştır · Esc kapat · örn. al 10 BTCUSDT @ 65000",
                 color = ArgentMuted,
                 fontSize = 10.sp,
             )

@@ -18,6 +18,11 @@ class TerminalShortcutsTest : FunSpec({
         }
     }
 
+    test("command + 6 and 7 open positions and time and sales") {
+        TerminalShortcuts.resolve(KeyChord("6", command = true)) shouldBe ShortcutAction.TAB_POSITIONS
+        TerminalShortcuts.resolve(KeyChord("7", command = true)) shouldBe ShortcutAction.TAB_TAPE
+    }
+
     test("side, symbol, settings and help shortcuts resolve") {
         TerminalShortcuts.resolve(KeyChord("B", command = true)) shouldBe ShortcutAction.SIDE_BUY
         TerminalShortcuts.resolve(KeyChord("S", command = true, shift = true)) shouldBe ShortcutAction.SIDE_SELL

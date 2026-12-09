@@ -5,7 +5,6 @@ import com.argent.client.core.*
 import com.argent.client.core.createPriceAlert
 import com.argent.client.core.deletePriceAlert
 import com.argent.client.core.externalMarketStatus
-import com.argent.client.core.instruments
 import com.argent.client.core.marketNews
 import com.argent.client.core.nasdaqQuote
 import com.argent.client.core.priceAlerts
@@ -54,6 +53,8 @@ import com.argent.client.core.ExternalQuoteDto
 import com.argent.client.core.MarketNewsDto
 import com.argent.client.core.PriceAlertDto
 import com.argent.client.core.TradeDto
+import com.argent.client.core.InstrumentDto
+import com.argent.client.core.TickerDto
 import com.argent.terminal.ui.ArgentGold
 import com.argent.terminal.ui.ArgentGoldDim
 import com.argent.terminal.ui.ArgentGreen
@@ -71,6 +72,8 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import org.jetbrains.skia.Image as SkiaImage
 
+private data class ExternalQuoteCard(val symbol: String, val price: String, val changePercent: String?, val timestamp: Long)
+
 @Composable
 internal fun ExternalMarketsTab(
     api: ArgentApi,
@@ -78,12 +81,14 @@ internal fun ExternalMarketsTab(
     onFlash: (String) -> Unit,
     trades: List<TradeDto>,
     refreshSeconds: Int,
+    instruments: List<InstrumentDto>,
+    tickers: Map<String, TickerDto>,
     guestMode: Boolean = false,
     onRequireLogin: () -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
     val language = LocalUiLanguage.current
-    var symbols by remember { mutableStateOf(emptyList<String>()) }
+    val symbols = remember(instruments) { instruments.filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol } }
     var provider by remember { mutableStateOf<ExternalMarketStatusDto?>(null) }
     var quotes by remember { mutableStateOf(emptyMap<String, ExternalQuoteDto>()) }
     var news by remember { mutableStateOf(emptyList<MarketNewsDto>()) }
@@ -94,53 +99,44 @@ internal fun ExternalMarketsTab(
     var threshold by remember { mutableStateOf("") }
     var direction by remember { mutableStateOf("ABOVE") }
     val showOriginal = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
+    LaunchedEffect(symbols) {
+        if (selected !in symbols) symbols.firstOrNull()?.let { selected = it }
+    }
     val refresh: suspend () -> Unit = {
         loadingExternalData = true
         try {
-            provider = runCatching { api.externalMarketStatus() }.getOrNull()
-            if (provider?.configured == true) {
-                symbols =
-                    runCatching {
-                        api.instruments().filter { it.active && it.assetClass == "US_EQUITY" }.map { it.symbol }
-                    }.getOrDefault(symbols)
-                if (selected !in symbols) symbols.firstOrNull()?.let { selected = it }
-                val (quoteResults, newsResult) =
-                    coroutineScope {
-                        val quotesJob =
-                            async {
-                                symbols.map {
-                                        symbol ->
-                                    async { runCatching { api.nasdaqQuote(symbol) } }
-                                }.awaitAll()
-                            }
-                        val newsJob = async { runCatching { api.marketNews(language) } }
-                        quotesJob.await() to newsJob.await()
+            coroutineScope {
+                feedError = null
+                val newsJob = async { runCatching { api.marketNews(language) } }
+                provider = runCatching { api.externalMarketStatus() }.getOrNull()
+                if (provider?.configured == true) {
+                    quotes = quotes.filterKeys { it in symbols }
+                    val missing = if (guestMode) emptyList() else symbols.filter { tickers[it] == null && it !in quotes }
+                    val results = missing.chunked(8).flatMap { batch ->
+                        batch.map { stock -> async { runCatching { api.nasdaqQuote(stock) } } }.awaitAll()
                     }
-                val receivedQuotes =
-                    quoteResults.mapNotNull {
-                        it.getOrNull()?.let {
-                                quote ->
-                            quote.symbol to quote
-                        }
-                    }.toMap()
-                if (receivedQuotes.isNotEmpty()) quotes = receivedQuotes
-                feedError = quoteResults.firstNotNullOfOrNull { it.exceptionOrNull()?.message }
-                newsResult.onSuccess { news = it }.onFailure { if (feedError == null) feedError = it.message }
-            } else {
-                quotes = emptyMap()
-                news = emptyList()
-                feedError = if (provider == null) "Gateway veri durumu alınamadı." else null
+                    val received = results.mapNotNull { it.getOrNull()?.let { quote -> quote.symbol to quote } }.toMap()
+                    if (received.isNotEmpty()) quotes = quotes + received
+                    feedError = results.firstNotNullOfOrNull { it.exceptionOrNull()?.message }
+                } else {
+                    feedError = if (provider == null) "Gateway veri durumu alınamadı." else null
+                }
+                if (!guestMode) alerts = runCatching { api.priceAlerts() }.getOrDefault(alerts)
+                newsJob.await().onSuccess { news = it }.onFailure { if (feedError == null) feedError = it.message }
             }
-            if (!guestMode) alerts = runCatching { api.priceAlerts() }.getOrDefault(alerts)
         } finally {
             loadingExternalData = false
         }
     }
-    LaunchedEffect(refreshSeconds) {
+    LaunchedEffect(refreshSeconds, language) {
         while (true) {
             refresh()
             kotlinx.coroutines.delay(refreshSeconds * 1_000L)
         }
+    }
+    val quoteCards = symbols.mapNotNull { symbol ->
+        tickers[symbol]?.let { ticker -> ExternalQuoteCard(symbol, ticker.price, ticker.dailyChangePercent, ticker.timestamp) }
+            ?: quotes[symbol]?.let { quote -> ExternalQuoteCard(symbol, quote.price, quote.changePercent, quote.timestamp) }
     }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -204,33 +200,33 @@ internal fun ExternalMarketsTab(
             }
         }
         if (provider?.configured == true) {
-            item {
+            items(quoteCards.chunked(4)) { quoteRow ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    quotes.values.forEach { q ->
+                    quoteRow.forEach { card ->
                         Surface(
                             Modifier.weight(1f).clickable {
-                                selected = q.symbol
+                                selected = card.symbol
                             },
-                            color = if (selected == q.symbol) ArgentGoldDim else ArgentPanel,
+                            color = if (selected == card.symbol) ArgentGoldDim else ArgentPanel,
                             shape =
                                 RoundedCornerShape(
                                     7.dp,
                                 ),
                         ) {
                             Column(Modifier.padding(7.dp)) {
-                                Text(q.symbol, color = ArgentSilver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(card.symbol, color = ArgentSilver, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "USD ${q.price}",
+                                    "USD ${card.price}",
                                     color = ArgentGold,
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                 )
-                                Text("${q.changePercent ?: "—"}%", color = ArgentMuted, fontSize = 9.sp)
+                                Text("${card.changePercent ?: "—"}%", color = ArgentMuted, fontSize = 9.sp)
                                 Text(
                                     "${if (language == "en") "Simulated" else "Simüle"} · ${java.text.SimpleDateFormat(
                                         "HH:mm",
                                         Locale.getDefault(),
-                                    ).format(java.util.Date(q.timestamp))}",
+                                    ).format(java.util.Date(card.timestamp))}",
                                     color = ArgentMuted,
                                     fontSize = 8.sp,
                                 )

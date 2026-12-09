@@ -50,6 +50,23 @@ internal enum class ConnectionState {
     }
 }
 
+/** Round-trip time of the last gateway health check, bucketed for colouring. */
+internal enum class LatencyBand {
+    FAST,
+    OK,
+    SLOW,
+    ;
+
+    companion object {
+        fun of(milliseconds: Long): LatencyBand =
+            when {
+                milliseconds < 150 -> FAST
+                milliseconds < 500 -> OK
+                else -> SLOW
+            }
+    }
+}
+
 @Composable
 internal fun TerminalStatusBar(
     symbol: String,
@@ -57,6 +74,7 @@ internal fun TerminalStatusBar(
     user: String,
     instrumentCount: Int,
     livePriceCount: Int,
+    latencyMs: Long? = null,
 ) {
     val english = LocalUiLanguage.current == "en"
     val state = ConnectionState.from(health)
@@ -86,6 +104,16 @@ internal fun TerminalStatusBar(
         StatusItem(symbol)
         StatusItem(if (english) "$instrumentCount symbols" else "$instrumentCount sembol")
         StatusItem(if (english) "$livePriceCount live prices" else "$livePriceCount canlı fiyat")
+        latencyMs?.let { milliseconds ->
+            StatusItem(
+                "$milliseconds ms",
+                when (LatencyBand.of(milliseconds)) {
+                    LatencyBand.FAST -> ArgentGreen
+                    LatencyBand.OK -> ArgentGold
+                    LatencyBand.SLOW -> ArgentRed
+                },
+            )
+        }
         Spacer(Modifier.weight(1f))
         StatusItem(user)
         StatusItem("Ctrl+K", Color.Unspecified)

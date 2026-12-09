@@ -34,6 +34,8 @@ internal fun KeyEvent.toChord(): KeyChord? {
             Key.Three -> "3"
             Key.Four -> "4"
             Key.Five -> "5"
+            Key.Six -> "6"
+            Key.Seven -> "7"
             Key.B -> "B"
             Key.S -> "S"
             Key.K -> "K"

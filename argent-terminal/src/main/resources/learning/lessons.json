@@ -1,0 +1,4102 @@
+[
+  {
+    "id": "market-basics",
+    "category": "basics",
+    "level": 1,
+    "order": 1,
+    "titleTr": "Borsa nasıl çalışır?",
+    "titleEn": "How does a stock market work?",
+    "summaryTr": "Alıcı ve satıcıların emir defterinde buluştuğu yapı.",
+    "summaryEn": "How buyers and sellers meet in an order book.",
+    "bodyTr": [
+      "Borsa, alıcıların ve satıcıların aynı yerde buluştuğu organize bir pazardır. Her varlığın bir emir defteri vardır: alıcılar en yüksek ödemeye razı oldukları fiyatı (alış), satıcılar en düşük kabul ettikleri fiyatı (satış) yazar.",
+      "Alış ve satış fiyatı arasındaki farka makas (spread) denir. Fiyat, bir alıcı ile bir satıcı aynı fiyatta anlaştığında oluşur; son gerçekleşen fiyat ekranda gördüğünüz fiyattır.",
+      "Hisse senedi bir şirketin küçük bir payını, endeks ise birçok hissenin ortak performansını gösterir. Endeksin kendisi alınıp satılmaz; ona bağlı ürünler işlem görür."
+    ],
+    "bodyEn": [
+      "A stock market is an organised venue where buyers and sellers meet. Every asset has an order book: buyers post the highest price they will pay (bid) and sellers the lowest price they will accept (ask).",
+      "The gap between bid and ask is the spread. A price is formed when a buyer and a seller agree on the same price; the last executed price is the one you see on screen.",
+      "A share represents a small piece of a company, while an index tracks the combined performance of many shares. The index itself is not traded; products linked to it are."
+    ],
+    "exampleTr": "Örnek: Alış 100,00 / Satış 100,10 ise makas 0,10'dur. Hemen almak isteyen 100,10 öder; hemen satmak isteyen 100,00 alır.",
+    "exampleEn": "Example: with bid 100.00 and ask 100.10 the spread is 0.10. Someone buying immediately pays 100.10; someone selling immediately receives 100.00.",
+    "chart": [
+      100,
+      101.5,
+      100.8,
+      102.2,
+      103.1,
+      102.4,
+      104.0,
+      103.2
+    ],
+    "chartCaptionTr": "Fiyat, alıcı ve satıcı eşleştikçe adım adım hareket eder.",
+    "chartCaptionEn": "Price moves step by step as buyers and sellers match.",
+    "aiPromptTr": "Emir defteri ve makas kavramını ARGENT'teki bir sembol üzerinden basitçe anlat ve bana bir kontrol sorusu sor.",
+    "aiPromptEn": "Explain the order book and the spread using a symbol in ARGENT and ask me one check question.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Emir defterinde 'alış' fiyatı neyi gösterir?",
+        "promptEn": "What does the 'bid' price show in an order book?",
+        "optionsTr": [
+          "Alıcıların ödemeye razı olduğu en yüksek fiyat",
+          "Satıcıların kabul ettiği en düşük fiyat",
+          "Günün en yüksek fiyatı"
+        ],
+        "optionsEn": [
+          "The highest price buyers will pay",
+          "The lowest price sellers will accept",
+          "The day's highest price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Alış (bid), alıcıların verdiği en yüksek fiyattır; satış (ask) ise satıcıların istediği en düşük fiyattır.",
+        "explanationEn": "The bid is the highest price buyers offer; the ask is the lowest price sellers want."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Makas (spread) nedir?",
+        "promptEn": "What is the spread?",
+        "optionsTr": [
+          "Alış ve satış fiyatı arasındaki fark",
+          "Günlük değişim yüzdesi",
+          "İşlem komisyonu"
+        ],
+        "optionsEn": [
+          "The difference between bid and ask",
+          "The daily percentage change",
+          "The trading commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Makas, likiditenin bir göstergesidir; dar makas genellikle daha likit bir piyasa demektir.",
+        "explanationEn": "The spread is a liquidity indicator; a narrow spread usually means a more liquid market."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Fiyat nasıl oluşur?",
+        "promptEn": "How is a price formed?",
+        "optionsTr": [
+          "Bir alıcı ile bir satıcı aynı fiyatta eşleştiğinde",
+          "Borsa yönetimi her sabah belirler",
+          "Şirket yöneticileri belirler"
+        ],
+        "optionsEn": [
+          "When a buyer and a seller match at the same price",
+          "The exchange management sets it each morning",
+          "Company executives set it"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Piyasa fiyatı, eşleşen emirlerin son gerçekleşen fiyatıdır.",
+        "explanationEn": "The market price is the last matched execution price."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Bir endeks için hangisi doğrudur?",
+        "promptEn": "Which statement about an index is true?",
+        "optionsTr": [
+          "Birçok varlığın ortak performansını ölçer",
+          "Tek bir şirketin hissesidir",
+          "Her zaman kâr garantisi verir"
+        ],
+        "optionsEn": [
+          "It measures the combined performance of many assets",
+          "It is the share of a single company",
+          "It always guarantees profit"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Endeks bir ölçüdür; doğrudan işlem görmez, ona bağlı fon veya sözleşmeler işlem görür.",
+        "explanationEn": "An index is a measure; it is not traded directly, products tracking it are."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Bir sembolün emir defterine bakın.",
+      "En iyi alış ve satışı bulun.",
+      "Makası hesaplayın.",
+      "Son işlem fiyatının nasıl oluştuğunu izleyin."
+    ],
+    "mistakesTr": [
+      "Son fiyatı alabileceğiniz fiyat sanmak.",
+      "Makası dikkate almamak.",
+      "Endeksi doğrudan alınabilir sanmak."
+    ],
+    "glossaryTr": [
+      "Alış (bid): Alıcının verdiği en yüksek fiyat.",
+      "Satış (ask): Satıcının istediği en düşük fiyat.",
+      "Makas (spread): Alış-satış farkı."
+    ],
+    "stepsEn": [
+      "Look at a symbol's order book.",
+      "Find the best bid and ask.",
+      "Calculate the spread.",
+      "Watch how the last trade price is formed."
+    ],
+    "mistakesEn": [
+      "Thinking the last price is the price you can buy at.",
+      "Ignoring the spread.",
+      "Thinking an index can be bought directly."
+    ],
+    "glossaryEn": [
+      "Bid: The highest price a buyer offers.",
+      "Ask: The lowest price a seller wants.",
+      "Spread: The difference between bid and ask."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "paper-trading",
+    "category": "basics",
+    "level": 1,
+    "order": 2,
+    "titleTr": "Sanal işlem ve değerlendirme",
+    "titleEn": "Paper trading and review",
+    "summaryTr": "Sanal bakiyeyle risk almadan pratik yapın.",
+    "summaryEn": "Practise with virtual funds without risking money.",
+    "bodyTr": [
+      "Sanal işlem (paper trading), gerçek para yerine sanal bakiyeyle yapılan alım satımdır. Amaç kazancı değil, süreci öğrenmektir: emir vermek, risk sınırlamak ve sonuçları incelemek.",
+      "Sonuçları değerlendirirken komisyon ve fiyat kaymasını (slippage) hesaba katın. Sanal dolumlar gerçek piyasadan daha iyi görünebilir; bu yüzden küçük bir maliyet varsayımı eklemek daha gerçekçidir.",
+      "Bir işlem günlüğü tutun: neden girdiniz, nerede çıkmayı planladınız, ne öğrendiniz? Haftalık inceleme, tekrar eden hataları görmenin en hızlı yoludur."
+    ],
+    "bodyEn": [
+      "Paper trading means trading with virtual funds instead of real money. The goal is not profit but learning the process: placing orders, limiting risk and reviewing results.",
+      "When reviewing results include commission and slippage. Simulated fills can look better than real markets, so adding a small cost assumption is more realistic.",
+      "Keep a trade journal: why did you enter, where did you plan to exit, what did you learn? A weekly review is the fastest way to spot repeated mistakes."
+    ],
+    "exampleTr": "Örnek: %5 kârlı görünen bir işlem, %0,2 komisyon ve %0,1 kayma sonrası yaklaşık %4,7'ye düşer.",
+    "exampleEn": "Example: a trade that looks 5% profitable falls to about 4.7% after 0.2% commission and 0.1% slippage.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Son işlemlerimi bir işlem günlüğü gözüyle değerlendirmeme yardım et.",
+    "aiPromptEn": "Help me review my recent trades like a trade journal.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Sanal işlemin asıl amacı nedir?",
+        "promptEn": "What is the main purpose of paper trading?",
+        "optionsTr": [
+          "Süreci risk almadan öğrenmek",
+          "Garanti kazanç sağlamak",
+          "Gerçek para çekmek"
+        ],
+        "optionsEn": [
+          "Learning the process without risk",
+          "Guaranteeing profit",
+          "Withdrawing real money"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Sanal işlem bir öğrenme ve pratik aracıdır.",
+        "explanationEn": "Paper trading is a learning and practice tool."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Değerlendirmede neden komisyon ve kayma eklenir?",
+        "promptEn": "Why add commission and slippage in a review?",
+        "optionsTr": [
+          "Sonuçlar daha gerçekçi olur",
+          "Vergiyi sıfırlar",
+          "Emirler daha hızlı dolar"
+        ],
+        "optionsEn": [
+          "Results become more realistic",
+          "It removes taxes",
+          "Orders fill faster"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Maliyetler getiriyi azaltır; hesaba katılmazsa performans olduğundan iyi görünür.",
+        "explanationEn": "Costs reduce returns; ignoring them makes performance look better than it is."
+      },
+      {
+        "id": "q3",
+        "promptTr": "İşlem günlüğünde en değerli kayıt hangisidir?",
+        "promptEn": "Which journal entry is the most valuable?",
+        "optionsTr": [
+          "Girişin gerekçesi ve çıkış planı",
+          "Sadece kazanç tutarı",
+          "Hava durumu"
+        ],
+        "optionsEn": [
+          "The reason for entry and the exit plan",
+          "Only the profit amount",
+          "The weather"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Gerekçe ve plan, sonucun şans mı beceri mi olduğunu ayırt etmenizi sağlar.",
+        "explanationEn": "Rationale and plan help you tell luck from skill."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Sanal dolumlar için hangisi doğrudur?",
+        "promptEn": "What is true for simulated fills?",
+        "optionsTr": [
+          "Gerçek piyasadan farklı olabilir",
+          "Her zaman birebir aynıdır",
+          "Hiç kayma içermez"
+        ],
+        "optionsEn": [
+          "They can differ from real markets",
+          "They are always identical",
+          "They never include slippage"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Likidite ve kayma gerçekte farklı olabilir; sonuçlara temkinli yaklaşın.",
+        "explanationEn": "Liquidity and slippage can differ in reality; treat results with caution."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Paper hesabı açın ve başlangıç bakiyesini görün.",
+      "Küçük bir emir verin.",
+      "Emrin geçmişte nasıl göründüğünü inceleyin.",
+      "Sonucu günlüğe yazın."
+    ],
+    "mistakesTr": [
+      "Simülasyonda gerçek hayatta yapmayacağınız riski almak.",
+      "Komisyon/kaymayı yok saymak.",
+      "Sonuçları gerçek garanti sanmak."
+    ],
+    "glossaryTr": [
+      "Paper trading: Gerçek para olmadan simülasyon.",
+      "Bakiye: Kullanılabilir nakit.",
+      "PnL: Kâr/zarar."
+    ],
+    "stepsEn": [
+      "Open the paper account and see the starting balance.",
+      "Place a small order.",
+      "Examine how the order looks in the history.",
+      "Write the result in your journal."
+    ],
+    "mistakesEn": [
+      "Taking risk in the simulation that you would not take in real life.",
+      "Ignoring commission/slippage.",
+      "Treating the results as a real-life guarantee."
+    ],
+    "glossaryEn": [
+      "Paper trading: A simulation without real money.",
+      "Balance: Available cash.",
+      "PnL: Profit/loss."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "orders-basics",
+    "category": "orders",
+    "level": 1,
+    "order": 3,
+    "titleTr": "Emir türleri",
+    "titleEn": "Order types",
+    "summaryTr": "Limit, piyasa (market), IOC ve FOK emirleri.",
+    "summaryEn": "Limit, market, IOC and FOK orders.",
+    "bodyTr": [
+      "Limit emir, alışta ödeyeceğiniz en yüksek veya satışta kabul edeceğiniz en düşük fiyatı sınırlar; fiyat gelmezse emir bekler. Market emri ise mevcut en iyi fiyattan hemen gerçekleşmeye öncelik verir ve birden fazla fiyat seviyesinden dolabilir.",
+      "IOC (Immediate or Cancel) emri, anında doldurulabilen kısmı doldurur ve kalanı iptal eder. FOK (Fill or Kill) emri ise ya tamamen anında dolar ya da hiç dolmaz.",
+      "Hangisini seçeceğiniz önceliğinize bağlıdır: fiyat kontrolü için limit, hız için market, kısmi dolumu istemiyorsanız FOK."
+    ],
+    "bodyEn": [
+      "A limit order caps the highest price you will pay or the lowest you will accept; if the price is not reached the order waits. A market order prioritises immediate execution at the best available prices and may fill across several price levels.",
+      "An IOC (Immediate or Cancel) order fills what it can immediately and cancels the rest. A FOK (Fill or Kill) order must fill completely and immediately or not at all.",
+      "Your choice depends on your priority: limit for price control, market for speed, FOK when you do not want a partial fill."
+    ],
+    "exampleTr": "Örnek: 100 adetlik FOK emri, defterde yalnızca 80 adet varsa hiç dolmaz; IOC ise 80 adedi doldurup kalanı iptal eder.",
+    "exampleEn": "Example: a 100-lot FOK order does not fill at all if only 80 are available; an IOC fills 80 and cancels the rest.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Limit, market, IOC ve FOK arasındaki farkı ARGENT'te bir örnek emirle uygulamalı anlat.",
+    "aiPromptEn": "Walk me through limit, market, IOC and FOK with a sample order in ARGENT.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Limit emir neyi kontrol eder?",
+        "promptEn": "What does a limit order control?",
+        "optionsTr": [
+          "İşlem fiyatını",
+          "Kesin gerçekleşmeyi",
+          "Şirketin kârını"
+        ],
+        "optionsEn": [
+          "The execution price",
+          "Guaranteed execution",
+          "The company's profit"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Limit emirle fiyat sınırlanır ama gerçekleşme garanti değildir.",
+        "explanationEn": "A limit order caps the price but does not guarantee execution."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Market emrinin temel ödünleşimi nedir?",
+        "promptEn": "What is the key trade-off of a market order?",
+        "optionsTr": [
+          "Birden fazla fiyattan dolabilir",
+          "Hiç dolmaz",
+          "Fiyatı garanti eder"
+        ],
+        "optionsEn": [
+          "It may fill at several prices",
+          "It never fills",
+          "It guarantees a price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Market emri hızlıdır ancak derinlik yetersizse ortalama fiyat kötüleşebilir.",
+        "explanationEn": "Market orders are fast, but if depth is thin the average price can worsen."
+      },
+      {
+        "id": "q3",
+        "promptTr": "FOK emri ne yapar?",
+        "promptEn": "What does a FOK order do?",
+        "optionsTr": [
+          "Tamamen anında dolar ya da iptal olur",
+          "Kısmi doldurur ve bekler",
+          "Günün sonunda dolar"
+        ],
+        "optionsEn": [
+          "Fills completely and immediately or cancels",
+          "Partially fills and waits",
+          "Fills at the end of the day"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Fill or Kill: ya hepsi ya hiçbiri.",
+        "explanationEn": "Fill or Kill: all or nothing."
+      },
+      {
+        "id": "q4",
+        "promptTr": "IOC emri ile FOK arasındaki fark nedir?",
+        "promptEn": "What is the difference between IOC and FOK?",
+        "optionsTr": [
+          "IOC kısmi dolumu kabul eder",
+          "IOC hiç dolmaz",
+          "İkisi aynıdır"
+        ],
+        "optionsEn": [
+          "IOC accepts a partial fill",
+          "IOC never fills",
+          "They are identical"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "IOC, dolan kısmı tutar ve kalanı iptal eder; FOK kısmi dolumu kabul etmez.",
+        "explanationEn": "IOC keeps the filled part and cancels the rest; FOK rejects partial fills."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Alım mı satım mı karar verin.",
+      "Piyasa mı limit mi seçin.",
+      "Miktarı ve fiyatı girin.",
+      "Emri onaylayıp durumunu izleyin."
+    ],
+    "mistakesTr": [
+      "Limit fiyatı piyasadan çok uzağa koymak.",
+      "Piyasa emrinde fiyatı kontrol etmemek.",
+      "Emri iptal edebileceğini unutmak."
+    ],
+    "glossaryTr": [
+      "Piyasa emri: Hemen mevcut fiyattan dolan emir.",
+      "Limit emri: Belirlediğiniz fiyattan dolan emir.",
+      "Kısmi dolum: Emrin bir bölümünün gerçekleşmesi."
+    ],
+    "stepsEn": [
+      "Decide whether to buy or sell.",
+      "Choose market or limit.",
+      "Enter the quantity and price.",
+      "Confirm the order and follow its status."
+    ],
+    "mistakesEn": [
+      "Placing the limit price too far from the market.",
+      "Not checking the price on a market order.",
+      "Forgetting that you can cancel the order."
+    ],
+    "glossaryEn": [
+      "Market order: An order filled immediately at the current price.",
+      "Limit order: An order filled at the price you set.",
+      "Partial fill: Part of an order being executed."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "orders-advanced",
+    "category": "orders",
+    "level": 2,
+    "order": 4,
+    "titleTr": "Stop, OCO ve iz süren stop",
+    "titleEn": "Stop, OCO and trailing stop",
+    "summaryTr": "Koruma ve çıkış emirleriyle riski otomatikleştirin.",
+    "summaryEn": "Automate risk with protective and exit orders.",
+    "bodyTr": [
+      "Stop emri, fiyat belirlediğiniz seviyeye ulaşınca devreye girer. Stop-limit, tetiklenince limit emre dönüşür; fiyat atlarsa dolmayabilir.",
+      "OCO (One Cancels the Other) iki emri bağlar: biri dolarsa diğeri otomatik iptal olur. Genellikle bir kâr alma ve bir zarar durdurma emri birlikte kullanılır.",
+      "İz süren stop (trailing stop), fiyat lehinize hareket ettikçe stop seviyesini belirli bir yüzde mesafede yukarı taşır; fiyat geri dönerse pozisyonu kapatır."
+    ],
+    "bodyEn": [
+      "A stop order activates when the price reaches your trigger level. A stop-limit becomes a limit order when triggered; if the price gaps it may not fill.",
+      "OCO (One Cancels the Other) links two orders: when one fills the other is cancelled automatically. It is typically used for a take-profit and a stop-loss together.",
+      "A trailing stop moves its stop level up by a fixed percentage as the price moves in your favour, and closes the position if the price reverses."
+    ],
+    "exampleTr": "Örnek: 100'den aldınız. Kâr hedefi 110, zarar durdur 95 olan bir OCO kurarsanız fiyat hangisine önce ulaşırsa o çalışır, diğeri iptal olur.",
+    "exampleEn": "Example: you bought at 100. With an OCO of take-profit 110 and stop-loss 95, whichever level is reached first executes and the other is cancelled.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Bir pozisyonum için mantıklı bir OCO (kâr al / zarar durdur) seviyesini nasıl seçeceğimi örnekle açıkla.",
+    "aiPromptEn": "Explain with an example how to choose sensible OCO levels for a position.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "OCO emrinde bir emir dolarsa ne olur?",
+        "promptEn": "What happens when one leg of an OCO fills?",
+        "optionsTr": [
+          "Diğeri otomatik iptal olur",
+          "Diğeri iki katına çıkar",
+          "İkisi de dolar"
+        ],
+        "optionsEn": [
+          "The other is cancelled automatically",
+          "The other doubles",
+          "Both fill"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "OCO, iki çıkış senaryosunu birbirine bağlar.",
+        "explanationEn": "OCO links two exit scenarios together."
+      },
+      {
+        "id": "q2",
+        "promptTr": "İz süren stop ne zaman yukarı hareket eder?",
+        "promptEn": "When does a trailing stop move up?",
+        "optionsTr": [
+          "Fiyat lehinize hareket ettikçe",
+          "Fiyat düştükçe",
+          "Her gün sabah"
+        ],
+        "optionsEn": [
+          "As the price moves in your favour",
+          "As the price falls",
+          "Every morning"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Stop seviyesi yalnızca lehinize yönde taşınır, geri gelmez.",
+        "explanationEn": "The stop only ratchets in your favour and never moves back."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Stop-limit emrinin riski nedir?",
+        "promptEn": "What is the risk of a stop-limit order?",
+        "optionsTr": [
+          "Fiyat atlarsa dolmayabilir",
+          "Her zaman zararla dolar",
+          "Komisyon ödemez"
+        ],
+        "optionsEn": [
+          "It may not fill if the price gaps",
+          "It always fills at a loss",
+          "It pays no commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Limit fiyatı aşıldığında emir bekler ve pozisyon korumasız kalabilir.",
+        "explanationEn": "If the limit is skipped the order waits and the position may be unprotected."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Zarar durdurma emrinin amacı nedir?",
+        "promptEn": "What is the purpose of a stop-loss?",
+        "optionsTr": [
+          "Kaybı önceden sınırlamak",
+          "Kârı garanti etmek",
+          "Komisyonu azaltmak"
+        ],
+        "optionsEn": [
+          "To limit the loss in advance",
+          "To guarantee profit",
+          "To reduce commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Zarar durdurma, plan dışı büyük kayıpları önler.",
+        "explanationEn": "A stop-loss prevents large unplanned losses."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Amaca uygun emir türünü seçin.",
+      "Tetik/limit seviyelerini belirleyin.",
+      "Emri paper hesapta deneyin.",
+      "Sonucu inceleyin."
+    ],
+    "mistakesTr": [
+      "Koşullu emri anlamadan kullanmak.",
+      "Tetik ve limiti karıştırmak.",
+      "Likiditeyi gözden kaçırmak."
+    ],
+    "glossaryTr": [
+      "Koşullu emir: Şart oluşunca devreye giren emir.",
+      "Takip eden stop: Fiyatı izleyen stop.",
+      "Tetik: Aktifleşme fiyatı."
+    ],
+    "stepsEn": [
+      "Choose the order type that fits the goal.",
+      "Set the trigger/limit levels.",
+      "Try the order in the paper account.",
+      "Review the result."
+    ],
+    "mistakesEn": [
+      "Using a conditional order without understanding it.",
+      "Confusing the trigger and the limit.",
+      "Overlooking liquidity."
+    ],
+    "glossaryEn": [
+      "Conditional order: An order that activates when a condition is met.",
+      "Trailing stop: A stop that follows price.",
+      "Trigger: The activation price."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "technical-trend",
+    "category": "technical",
+    "level": 2,
+    "order": 5,
+    "titleTr": "Trend, destek ve direnç",
+    "titleEn": "Trend, support and resistance",
+    "summaryTr": "Fiyatın yönünü ve önemli seviyeleri okumak.",
+    "summaryEn": "Reading direction and key levels.",
+    "bodyTr": [
+      "Trend, fiyatın belirli bir yöndeki genel hareketidir. Yükselen trendde tepe ve dipler giderek yükselir; düşen trendde giderek alçalır; yatay piyasada belirli bir aralıkta kalır.",
+      "Destek, fiyatın düşerken alıcı bulma eğiliminde olduğu seviyedir; direnç ise yükselirken satıcıyla karşılaştığı seviyedir. Bu seviyeler kırıldığında roller çoğu zaman yer değiştirir.",
+      "Hiçbir seviye kesin değildir. Seviye yakınında hacim ve onay arayın, tek bir mumla karar vermeyin."
+    ],
+    "bodyEn": [
+      "A trend is the general movement of price in one direction. In an uptrend peaks and troughs keep rising; in a downtrend they keep falling; in a range price stays within bounds.",
+      "Support is a level where price tends to find buyers when falling; resistance is where it meets sellers when rising. When broken, these levels often swap roles.",
+      "No level is certain. Look for volume and confirmation near a level and do not decide from a single candle."
+    ],
+    "exampleTr": "Örnek: Fiyat 100 seviyesinden üç kez döndüyse 100 güçlü bir destektir. 100 aşağı kırılırsa bu seviye direnç olabilir.",
+    "exampleEn": "Example: if price bounced from 100 three times, 100 is strong support. If 100 breaks down it may turn into resistance.",
+    "chart": [
+      100,
+      104,
+      101,
+      106,
+      102,
+      108,
+      104,
+      111,
+      106,
+      113
+    ],
+    "chartCaptionTr": "Yükselen tepeler ve yükselen dipler: yükselen trend.",
+    "chartCaptionEn": "Higher highs and higher lows: an uptrend.",
+    "aiPromptTr": "Seçili sembolün trendini ve olası destek/direnç seviyelerini sade bir dille yorumla; tavsiye verme.",
+    "aiPromptEn": "Describe the trend and possible support/resistance of the selected symbol plainly; no advice.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Yükselen trendin işareti nedir?",
+        "promptEn": "What marks an uptrend?",
+        "optionsTr": [
+          "Giderek yükselen tepe ve dipler",
+          "Giderek alçalan tepeler",
+          "Sabit fiyat"
+        ],
+        "optionsEn": [
+          "Rising peaks and troughs",
+          "Falling peaks",
+          "A flat price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yükselen tepeler ve yükselen dipler yükselen trendin tanımıdır.",
+        "explanationEn": "Higher highs and higher lows define an uptrend."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Destek seviyesi nedir?",
+        "promptEn": "What is a support level?",
+        "optionsTr": [
+          "Fiyatın düşerken alıcı bulduğu seviye",
+          "Fiyatın yükselirken satıcı bulduğu seviye",
+          "Günlük en yüksek fiyat"
+        ],
+        "optionsEn": [
+          "A level where falling price finds buyers",
+          "A level where rising price meets sellers",
+          "The daily high"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Destek altında alıcıların ilgisi artma eğilimindedir.",
+        "explanationEn": "Buying interest tends to increase near support."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Kırılan destek genellikle neye dönüşür?",
+        "promptEn": "What does broken support often become?",
+        "optionsTr": [
+          "Direnç",
+          "Trend",
+          "Hacim"
+        ],
+        "optionsEn": [
+          "Resistance",
+          "Trend",
+          "Volume"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Rol değişimi: kırılan destek çoğu zaman direnç olur.",
+        "explanationEn": "Role reversal: broken support often becomes resistance."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Seviye yakınında en güvenli yaklaşım hangisidir?",
+        "promptEn": "What is the safest approach near a level?",
+        "optionsTr": [
+          "Onay ve hacim aramak",
+          "Tek mumla karar vermek",
+          "Seviyeyi yok saymak"
+        ],
+        "optionsEn": [
+          "Look for confirmation and volume",
+          "Decide from a single candle",
+          "Ignore the level"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Onay beklemek yanlış sinyal riskini azaltır.",
+        "explanationEn": "Waiting for confirmation reduces false-signal risk."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Daha uzun zaman diliminde yönü belirleyin.",
+      "Tepe ve dipleri işaretleyin.",
+      "Trend çizgisi çizin.",
+      "Kırılımda planı gözden geçirin."
+    ],
+    "mistakesTr": [
+      "Trendi tek mumla belirlemek.",
+      "Trend aleyhine işlemi zorlamak.",
+      "Çok kısa zaman dilimine odaklanmak."
+    ],
+    "glossaryTr": [
+      "Trend: Fiyatın genel yönü.",
+      "Tepe/dip: Yerel zirve ve çukur.",
+      "Kırılım: Seviyenin aşılması."
+    ],
+    "stepsEn": [
+      "Determine the direction on a longer time frame.",
+      "Mark the highs and lows.",
+      "Draw a trend line.",
+      "Review your plan on a breakout."
+    ],
+    "mistakesEn": [
+      "Determining the trend from a single candle.",
+      "Forcing a trade against the trend.",
+      "Focusing on a very short time frame."
+    ],
+    "glossaryEn": [
+      "Trend: The general direction of price.",
+      "High/low: Local peak and trough.",
+      "Breakout: A level being broken."
+    ],
+    "chartSymbol": "BTCUSDT",
+    "interactive": ""
+  },
+  {
+    "id": "technical-indicators",
+    "category": "technical",
+    "level": 2,
+    "order": 6,
+    "titleTr": "RSI, MACD ve hareketli ortalamalar",
+    "titleEn": "RSI, MACD and moving averages",
+    "summaryTr": "Popüler göstergelerin ne söylediği ve ne söylemediği.",
+    "summaryEn": "What popular indicators say and what they do not.",
+    "bodyTr": [
+      "Hareketli ortalama (SMA/EMA), fiyatın yumuşatılmış halidir; fiyat ortalamanın üzerindeyse eğilim yukarı kabul edilir. EMA son fiyatlara daha fazla ağırlık verir.",
+      "RSI, 0-100 arasında bir momentum göstergesidir. 70 üstü aşırı alım, 30 altı aşırı satım bölgesi olarak yorumlanır; güçlü trendlerde uzun süre bu bölgelerde kalabilir.",
+      "MACD, iki EMA'nın farkıdır ve sinyal çizgisini kestiğinde momentum değişimi görülür. Göstergeler gecikmelidir ve tek başına karar için yeterli değildir."
+    ],
+    "bodyEn": [
+      "A moving average (SMA/EMA) is a smoothed version of price; price above the average suggests an upward bias. The EMA weights recent prices more.",
+      "RSI is a 0-100 momentum indicator. Above 70 is read as overbought and below 30 as oversold; in strong trends it can stay there for long.",
+      "MACD is the difference of two EMAs; a cross of its signal line suggests a momentum change. Indicators lag and are not enough on their own."
+    ],
+    "exampleTr": "Örnek: RSI 78 iken fiyat yükselmeye devam edebilir. Bu yüzden 'aşırı alım' otomatik satış sinyali değildir.",
+    "exampleEn": "Example: with RSI at 78 price can keep rising, so 'overbought' is not an automatic sell signal.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Seçili sembolün RSI ve MACD değerlerini sade bir dille açıkla ve sınırlarını belirt.",
+    "aiPromptEn": "Explain the selected symbol's RSI and MACD plainly and state their limits.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "RSI 30'un altındaysa genellikle ne yorumlanır?",
+        "promptEn": "What does an RSI below 30 usually suggest?",
+        "optionsTr": [
+          "Aşırı satım bölgesi",
+          "Aşırı alım bölgesi",
+          "Kesin alım sinyali"
+        ],
+        "optionsEn": [
+          "Oversold territory",
+          "Overbought territory",
+          "A sure buy signal"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "30 altı aşırı satım olarak yorumlanır ancak kesin dönüş garantisi değildir.",
+        "explanationEn": "Below 30 is read as oversold but a reversal is not guaranteed."
+      },
+      {
+        "id": "q2",
+        "promptTr": "EMA, SMA'dan nasıl ayrılır?",
+        "promptEn": "How does EMA differ from SMA?",
+        "optionsTr": [
+          "Son fiyatlara daha fazla ağırlık verir",
+          "Hiç gecikmez",
+          "Sadece hacmi kullanır"
+        ],
+        "optionsEn": [
+          "It weights recent prices more",
+          "It never lags",
+          "It only uses volume"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "EMA yeni verilere daha hızlı tepki verir.",
+        "explanationEn": "EMA reacts faster to new data."
+      },
+      {
+        "id": "q3",
+        "promptTr": "MACD neyi ölçer?",
+        "promptEn": "What does MACD measure?",
+        "optionsTr": [
+          "İki EMA arasındaki farkla momentumu",
+          "Şirket borcunu",
+          "İşlem hacmini"
+        ],
+        "optionsEn": [
+          "Momentum via the difference of two EMAs",
+          "Company debt",
+          "Trading volume"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "MACD bir momentum ve trend göstergesidir.",
+        "explanationEn": "MACD is a momentum and trend indicator."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Göstergeler için hangisi doğrudur?",
+        "promptEn": "What is true about indicators?",
+        "optionsTr": [
+          "Gecikmelidir ve tek başına yeterli değildir",
+          "Geleceği kesin söyler",
+          "Hata yapmaz"
+        ],
+        "optionsEn": [
+          "They lag and are not enough alone",
+          "They predict the future exactly",
+          "They never err"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Göstergeler geçmiş fiyattan türetilir; risk yönetimiyle birlikte kullanılmalıdır.",
+        "explanationEn": "Indicators derive from past prices and should be used with risk management."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Bir gösterge seçin (ör. RSI).",
+      "Anlamını öğrenin.",
+      "Fiyat ile birlikte okuyun.",
+      "Tek başına karar vermeyin."
+    ],
+    "mistakesTr": [
+      "Göstergeyi tek sinyal saymak.",
+      "Çok sayıda gösterge eklemek.",
+      "Aşırı alım=sat sanmak."
+    ],
+    "glossaryTr": [
+      "RSI: Momentum göstergesi.",
+      "MACD: Trend ve momentum göstergesi.",
+      "Momentum: Hareketin hızı."
+    ],
+    "stepsEn": [
+      "Choose an indicator (e.g. RSI).",
+      "Learn what it means.",
+      "Read it together with price.",
+      "Do not decide on it alone."
+    ],
+    "mistakesEn": [
+      "Treating an indicator as the only signal.",
+      "Adding too many indicators.",
+      "Thinking overbought = sell."
+    ],
+    "glossaryEn": [
+      "RSI: A momentum indicator.",
+      "MACD: A trend and momentum indicator.",
+      "Momentum: The speed of a move."
+    ],
+    "chartSymbol": "BTCUSDT",
+    "interactive": ""
+  },
+  {
+    "id": "risk-position",
+    "category": "risk",
+    "level": 2,
+    "order": 7,
+    "titleTr": "Pozisyon büyüklüğü ve zarar durdurma",
+    "titleEn": "Position sizing and stop-loss",
+    "summaryTr": "Bir işlemde ne kadar riske edeceğinize önceden karar verin.",
+    "summaryEn": "Decide in advance how much to risk per trade.",
+    "bodyTr": [
+      "Pozisyon büyüklüğü, tek bir işlemde kaybedebileceğiniz tutarı sınırlar. Yaygın bir kural, işlem başına toplam sermayenin %1-2'sinden fazlasını riske atmamaktır.",
+      "Formül: Risk tutarı = Sermaye x Risk yüzdesi. Pozisyon adedi = Risk tutarı / (Giriş fiyatı - Zarar durdur fiyatı).",
+      "Zarar durdurma seviyesi, işlemin geçersiz olduğu noktaya konmalıdır; duygusal bir tutara değil."
+    ],
+    "bodyEn": [
+      "Position sizing caps the amount you can lose on a single trade. A common rule is not to risk more than 1-2% of total capital per trade.",
+      "Formula: risk amount = capital x risk percent. Position size = risk amount / (entry price - stop price).",
+      "Place the stop where the trade idea is invalidated, not at an emotional amount."
+    ],
+    "exampleTr": "Örnek: 100.000 sermaye, %1 risk = 1.000. Giriş 50, zarar durdur 48 ise mesafe 2'dir; adet = 1.000 / 2 = 500.",
+    "exampleEn": "Example: 100,000 capital with 1% risk = 1,000. Entry 50 and stop 48 gives a distance of 2; size = 1,000 / 2 = 500.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Sermayem ve risk yüzdem için örnek bir pozisyon büyüklüğü hesabı yapmama yardım et.",
+    "aiPromptEn": "Help me calculate a sample position size for my capital and risk percent.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Sermaye 50.000, risk %2, giriş 20, zarar durdur 19 ise pozisyon adedi kaçtır?",
+        "promptEn": "With 50,000 capital, 2% risk, entry 20 and stop 19, what is the position size?",
+        "optionsTr": [
+          "1.000",
+          "500",
+          "2.000"
+        ],
+        "optionsEn": [
+          "1,000",
+          "500",
+          "2,000"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Risk 1.000; mesafe 1; adet = 1.000 / 1 = 1.000.",
+        "explanationEn": "Risk is 1,000; distance 1; size = 1,000 / 1 = 1,000."
+      },
+      {
+        "id": "q2",
+        "promptTr": "İşlem başına yaygın risk sınırı nedir?",
+        "promptEn": "What is a common per-trade risk limit?",
+        "optionsTr": [
+          "Sermayenin %1-2'si",
+          "Sermayenin %50'si",
+          "Sınır yoktur"
+        ],
+        "optionsEn": [
+          "1-2% of capital",
+          "50% of capital",
+          "There is no limit"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Küçük risk, art arda zararlarda sermayeyi korur.",
+        "explanationEn": "Small risk protects capital through losing streaks."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Zarar durdurma nereye konmalıdır?",
+        "promptEn": "Where should the stop-loss go?",
+        "optionsTr": [
+          "İşlem fikrinin geçersiz olduğu seviyeye",
+          "Rastgele yuvarlak bir sayıya",
+          "Hiç konmamalı"
+        ],
+        "optionsEn": [
+          "Where the trade idea is invalidated",
+          "At a random round number",
+          "It should not be used"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Mantıksal seviye, gürültüde gereksiz tetiklenmeyi azaltır.",
+        "explanationEn": "A logical level reduces needless triggers from noise."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Zarar durdurma mesafesi büyürse pozisyon adedi ne olmalıdır?",
+        "promptEn": "If the stop distance grows, what should the size do?",
+        "optionsTr": [
+          "Azalmalı",
+          "Artmalı",
+          "Değişmemeli"
+        ],
+        "optionsEn": [
+          "Decrease",
+          "Increase",
+          "Stay the same"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Aynı risk tutarını korumak için mesafe büyürse adet küçülür.",
+        "explanationEn": "To keep the same risk amount, a wider stop means a smaller size."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Risk yüzdesini seçin.",
+      "Stop mesafesini belirleyin.",
+      "Adedi hesaplayın.",
+      "Planı uygulayın."
+    ],
+    "mistakesTr": [
+      "Sabit adetle işlem yapmak.",
+      "Riski artırmak.",
+      "Mesafeyi hesaba katmamak."
+    ],
+    "glossaryTr": [
+      "Risk %: İşlem başına kayıp oranı.",
+      "Mesafe: Giriş-stop farkı.",
+      "Pozisyon: Açık işlem."
+    ],
+    "stepsEn": [
+      "Choose the risk percentage.",
+      "Determine the stop distance.",
+      "Calculate the quantity.",
+      "Follow the plan."
+    ],
+    "mistakesEn": [
+      "Trading a fixed number of units.",
+      "Increasing the risk.",
+      "Not taking the distance into account."
+    ],
+    "glossaryEn": [
+      "Risk %: The loss ratio per trade.",
+      "Distance: The difference between entry and stop.",
+      "Position: An open trade."
+    ],
+    "chartSymbol": "",
+    "interactive": "position"
+  },
+  {
+    "id": "portfolio-risk",
+    "category": "risk",
+    "level": 1,
+    "order": 8,
+    "titleTr": "Portföy riskinin temelleri",
+    "titleEn": "Portfolio risk basics",
+    "summaryTr": "Yoğunlaşma ve çeşitlendirme.",
+    "summaryEn": "Concentration and diversification.",
+    "bodyTr": [
+      "Yoğunlaşma, portföyün ne kadarının tek bir pozisyona bağlı olduğunu gösterir. Tek varlıkta yoğunlaşma yüksek getiri getirebilir, ancak kayıp riskini de büyütür.",
+      "Çeşitlendirme, riski birden fazla varlığa yaymaktır. Tek varlığa özgü riski azaltır; fakat tüm piyasayı etkileyen riski (sistematik risk) ortadan kaldırmaz.",
+      "Farklı varlıklar birlikte düşebilir. Bu yüzden korelasyona (varlıkların birlikte hareket etme eğilimi) bakmak önemlidir."
+    ],
+    "bodyEn": [
+      "Concentration shows how much of a portfolio depends on one position. Concentrating in one asset can bring high returns but also increases loss risk.",
+      "Diversification spreads risk across assets. It reduces single-asset risk but does not remove risk that affects the whole market (systematic risk).",
+      "Different assets can fall together, so look at correlation, the tendency of assets to move together."
+    ],
+    "exampleTr": "Örnek: Portföyün %80'i tek hissedeyse o hissedeki %10 düşüş portföyü yaklaşık %8 düşürür.",
+    "exampleEn": "Example: if 80% of a portfolio is one stock, a 10% drop there lowers the portfolio by about 8%.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Portföyümün yoğunlaşmasını ve çeşitlendirme durumunu yorumla; işlem önerme.",
+    "aiPromptEn": "Comment on my portfolio's concentration and diversification; do not recommend trades.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Yüksek yoğunlaşma neyi gösterir?",
+        "promptEn": "What does high concentration indicate?",
+        "optionsTr": [
+          "Portföyün büyük kısmı az sayıda pozisyona bağlıdır",
+          "Getiri garantilidir",
+          "Piyasa riski sıfırdır"
+        ],
+        "optionsEn": [
+          "A large share depends on few positions",
+          "Returns are guaranteed",
+          "Market risk is zero"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Az pozisyona bağlılık tek bir olumsuz olayın etkisini büyütür.",
+        "explanationEn": "Dependence on few positions magnifies the impact of one adverse event."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Çeşitlendirme neyi tamamen ortadan kaldırır?",
+        "promptEn": "What does diversification fully remove?",
+        "optionsTr": [
+          "Hiçbirini; piyasa riski kalır",
+          "Tüm riskleri",
+          "Komisyonları"
+        ],
+        "optionsEn": [
+          "None; market risk remains",
+          "All risks",
+          "Commissions"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Çeşitlendirme riski azaltır, piyasa riskini yok etmez.",
+        "explanationEn": "Diversification reduces risk but cannot remove market risk."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Korelasyon neyi ifade eder?",
+        "promptEn": "What does correlation describe?",
+        "optionsTr": [
+          "Varlıkların birlikte hareket etme eğilimi",
+          "Hisse fiyatı",
+          "İşlem saati"
+        ],
+        "optionsEn": [
+          "The tendency of assets to move together",
+          "A share price",
+          "Trading hours"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yüksek korelasyonlu varlıklar çeşitlendirme faydasını azaltır.",
+        "explanationEn": "Highly correlated assets reduce the diversification benefit."
+      },
+      {
+        "id": "q4",
+        "promptTr": "%80'i tek hissede olan portföyde o hisse %10 düşerse portföy yaklaşık ne kadar düşer?",
+        "promptEn": "If 80% of a portfolio is one stock and it falls 10%, how much does the portfolio fall?",
+        "optionsTr": [
+          "%8",
+          "%10",
+          "%80"
+        ],
+        "optionsEn": [
+          "8%",
+          "10%",
+          "80%"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "0,80 x %10 = %8.",
+        "explanationEn": "0.80 x 10% = 8%."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Portföy dağılımınızı görün.",
+      "Tek varlık oranına bakın.",
+      "Korelasyonu düşünün.",
+      "Dağılımı dengeleyin."
+    ],
+    "mistakesTr": [
+      "Tek varlığa aşırı yüklenmek.",
+      "Aynı yönde hareket eden varlıkları çeşitlilik sanmak.",
+      "Hiç gözden geçirmemek."
+    ],
+    "glossaryTr": [
+      "Çeşitlendirme: Riski yaymak.",
+      "Korelasyon: Birlikte hareket derecesi.",
+      "Konsantrasyon: Tek varlık yoğunluğu."
+    ],
+    "stepsEn": [
+      "See your portfolio allocation.",
+      "Look at the share of a single asset.",
+      "Think about correlation.",
+      "Balance the allocation."
+    ],
+    "mistakesEn": [
+      "Overloading on a single asset.",
+      "Mistaking assets that move in the same direction for diversification.",
+      "Never reviewing."
+    ],
+    "glossaryEn": [
+      "Diversification: Spreading risk.",
+      "Correlation: The degree to which assets move together.",
+      "Concentration: The weight of a single asset."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "risk-metrics",
+    "category": "risk",
+    "level": 3,
+    "order": 9,
+    "titleTr": "Drawdown, kâr faktörü ve Sharpe",
+    "titleEn": "Drawdown, profit factor and Sharpe",
+    "summaryTr": "Performansı sadece getiriyle değil, riskle birlikte ölçmek.",
+    "summaryEn": "Measuring performance with risk, not return alone.",
+    "bodyTr": [
+      "Maksimum drawdown, zirveden dibe en büyük düşüştür. %50 kayıptan çıkmak için %100 kazanç gerekir; bu yüzden büyük kayıplardan kaçınmak kritiktir.",
+      "Kâr faktörü = toplam kâr / toplam zarar. 1'in üstü stratejinin toplamda kazandırdığını gösterir. Kazanma oranı tek başına yeterli değildir: %40 kazanma oranı da kârlı olabilir.",
+      "Sharpe oranı, risk (oynaklık) başına getiriyi ölçer. Yüksek Sharpe daha istikrarlı bir getiri anlamına gelir; ancak az sayıda gözlemle güvenilir değildir."
+    ],
+    "bodyEn": [
+      "Maximum drawdown is the largest peak-to-trough decline. Recovering from a 50% loss requires a 100% gain, so avoiding large losses is critical.",
+      "Profit factor = gross profit / gross loss. Above 1 means the strategy made money overall. Win rate alone is not enough: a 40% win rate can still be profitable.",
+      "The Sharpe ratio measures return per unit of risk (volatility). A higher Sharpe suggests steadier returns, but it is unreliable with few observations."
+    ],
+    "exampleTr": "Örnek: 10 işlemde toplam kâr 1.500, toplam zarar 1.000 ise kâr faktörü 1,5'tir.",
+    "exampleEn": "Example: with 1,500 gross profit and 1,000 gross loss over 10 trades, the profit factor is 1.5.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Raporlar sekmesindeki metriklerimi (kâr faktörü, drawdown, Sharpe) sade bir dille yorumla.",
+    "aiPromptEn": "Interpret the metrics in my Reports tab (profit factor, drawdown, Sharpe) plainly.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "%50 kayıptan başa dönmek için gereken getiri nedir?",
+        "promptEn": "What gain is needed to recover from a 50% loss?",
+        "optionsTr": [
+          "%100",
+          "%50",
+          "%25"
+        ],
+        "optionsEn": [
+          "100%",
+          "50%",
+          "25%"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Sermaye yarıya indiyse iki katına çıkması gerekir.",
+        "explanationEn": "If capital halves, it must double."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Kâr faktörü 1,5 ne anlama gelir?",
+        "promptEn": "What does a profit factor of 1.5 mean?",
+        "optionsTr": [
+          "Toplam kâr, toplam zararın 1,5 katıdır",
+          "Her işlem %1,5 kazanır",
+          "Kazanma oranı %150'dir"
+        ],
+        "optionsEn": [
+          "Gross profit is 1.5 times gross loss",
+          "Every trade earns 1.5%",
+          "The win rate is 150%"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kâr faktörü toplam kârın toplam zarara oranıdır.",
+        "explanationEn": "Profit factor is gross profit divided by gross loss."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Maksimum drawdown neyi ölçer?",
+        "promptEn": "What does maximum drawdown measure?",
+        "optionsTr": [
+          "Zirveden dibe en büyük düşüşü",
+          "Günlük getiriyi",
+          "İşlem sayısını"
+        ],
+        "optionsEn": [
+          "The largest peak-to-trough decline",
+          "Daily return",
+          "Number of trades"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Drawdown, katlanılan en kötü dönemi gösterir.",
+        "explanationEn": "Drawdown shows the worst stretch endured."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Kazanma oranı %40 olan bir strateji için hangisi doğrudur?",
+        "promptEn": "What is true for a strategy with a 40% win rate?",
+        "optionsTr": [
+          "Kazançlar zararlardan büyükse kârlı olabilir",
+          "Mutlaka zararlıdır",
+          "İşlem yapılmamalıdır"
+        ],
+        "optionsEn": [
+          "It can be profitable if wins are larger than losses",
+          "It is necessarily losing",
+          "It should not be traded"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kâr, kazanma oranı ile ortalama kazanç/zarar oranının birleşimidir.",
+        "explanationEn": "Profit combines win rate with the average win/loss size."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Getiri serisini alın.",
+      "Oynaklığı ve düşüşü hesaplayın.",
+      "Metrikleri kıyaslayın.",
+      "Planı güncelleyin."
+    ],
+    "mistakesTr": [
+      "Geçmişi geleceğin garantisi saymak.",
+      "Tek metriğe bakmak.",
+      "Düşüşü yok saymak."
+    ],
+    "glossaryTr": [
+      "Volatilite: Dalgalanma ölçüsü.",
+      "Maks. düşüş: Zirveden en büyük kayıp.",
+      "Sharpe: Risk başına getiri."
+    ],
+    "stepsEn": [
+      "Take the return series.",
+      "Calculate volatility and drawdown.",
+      "Compare the metrics.",
+      "Update your plan."
+    ],
+    "mistakesEn": [
+      "Treating the past as a guarantee of the future.",
+      "Looking at a single metric.",
+      "Ignoring drawdown."
+    ],
+    "glossaryEn": [
+      "Volatility: A measure of fluctuation.",
+      "Max drawdown: The largest loss from a peak.",
+      "Sharpe: Return per unit of risk."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "psychology-biases",
+    "category": "psychology",
+    "level": 2,
+    "order": 10,
+    "titleTr": "FOMO ve kayıptan kaçınma",
+    "titleEn": "FOMO and loss aversion",
+    "summaryTr": "Duygular işlem kararlarını nasıl bozar?",
+    "summaryEn": "How emotions distort trading decisions.",
+    "bodyTr": [
+      "FOMO (fırsatı kaçırma korkusu), fiyat hızla yükselirken plansız alım yaptırır. Çoğu zaman girişler zirveye yakın olur.",
+      "Kayıptan kaçınma, zararı kabul etmemek için zarardaki pozisyonu tutmaya, kâr eden pozisyonu ise çok erken kapatmaya iter. Sonuçta küçük kârlar ve büyük zararlar oluşur.",
+      "Çözüm kural ve planlardır: giriş, çıkış ve risk önceden yazılır, işlem günlüğü tutulur ve ardışık zararlardan sonra ara verilir."
+    ],
+    "bodyEn": [
+      "FOMO (fear of missing out) pushes unplanned buying while price is rising fast. Entries often end up near the top.",
+      "Loss aversion makes you hold losing positions to avoid admitting the loss, and close winners too early. The result is small gains and large losses.",
+      "The fix is rules and plans: write down entry, exit and risk in advance, keep a journal and pause after consecutive losses."
+    ],
+    "exampleTr": "Örnek: Fiyat bir günde %15 artınca sırf kaçırmamak için alım yapmak FOMO'dur; planınızda böyle bir giriş yoksa bekleyin.",
+    "exampleEn": "Example: buying after a 15% one-day jump just to not miss out is FOMO; if your plan has no such entry, wait.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Son işlemlerimde FOMO veya kayıptan kaçınma izi var mı, nazikçe değerlendir.",
+    "aiPromptEn": "Gently assess whether my recent trades show signs of FOMO or loss aversion.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "FOMO nedir?",
+        "promptEn": "What is FOMO?",
+        "optionsTr": [
+          "Fırsatı kaçırma korkusuyla plansız işlem yapmak",
+          "Risk yönetimi yöntemi",
+          "Bir emir türü"
+        ],
+        "optionsEn": [
+          "Trading without a plan from fear of missing out",
+          "A risk management method",
+          "An order type"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "FOMO duygusal bir karardır ve genellikle kötü girişlere yol açar.",
+        "explanationEn": "FOMO is an emotional decision and often leads to poor entries."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Kayıptan kaçınma hangi davranışa yol açar?",
+        "promptEn": "What behaviour does loss aversion cause?",
+        "optionsTr": [
+          "Zarardaki pozisyonu fazla tutmak",
+          "Zarar durdurmayı erken çalıştırmak",
+          "Hiç işlem yapmamak"
+        ],
+        "optionsEn": [
+          "Holding losing positions too long",
+          "Triggering stops early",
+          "Never trading"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Zararı kabul etmek acı verdiği için kayıplar büyür.",
+        "explanationEn": "Accepting a loss is painful, so losses grow."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Duygusal kararları azaltmanın en iyi yolu nedir?",
+        "promptEn": "What is the best way to reduce emotional decisions?",
+        "optionsTr": [
+          "Önceden yazılı kurallar ve plan",
+          "Daha çok ekran izlemek",
+          "Pozisyonu büyütmek"
+        ],
+        "optionsEn": [
+          "Written rules and a plan in advance",
+          "Watching screens more",
+          "Increasing size"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kurallar kararı anın duygusundan ayırır.",
+        "explanationEn": "Rules separate the decision from the emotion of the moment."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Art arda zararlardan sonra ne yapmak mantıklıdır?",
+        "promptEn": "What is sensible after consecutive losses?",
+        "optionsTr": [
+          "Ara verip planı gözden geçirmek",
+          "Zararı çıkarmak için pozisyonu büyütmek",
+          "Zarar durdurmayı kaldırmak"
+        ],
+        "optionsEn": [
+          "Pause and review the plan",
+          "Increase size to recover",
+          "Remove the stop-loss"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Telafi etme dürtüsü (revenge trading) zararı büyütür.",
+        "explanationEn": "The urge to win it back (revenge trading) deepens losses."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Önyargıları öğrenin.",
+      "İşlemde hangisinin etkili olduğunu fark edin.",
+      "Kural koyun.",
+      "Günlükte takip edin."
+    ],
+    "mistakesTr": [
+      "Kayıptan kaçınma ile zararı büyütmek.",
+      "FOMO ile kovalamak.",
+      "Aşırı özgüven."
+    ],
+    "glossaryTr": [
+      "FOMO: Fırsatı kaçırma korkusu.",
+      "Kayıptan kaçınma: Kaybı kazançtan fazla hissetme.",
+      "Aşırı özgüven: Yetkinliği olduğundan fazla görme."
+    ],
+    "stepsEn": [
+      "Learn the biases.",
+      "Notice which one is at work in a trade.",
+      "Set a rule.",
+      "Track it in your journal."
+    ],
+    "mistakesEn": [
+      "Enlarging a loss through loss aversion.",
+      "Chasing because of FOMO.",
+      "Overconfidence."
+    ],
+    "glossaryEn": [
+      "FOMO: Fear of missing out.",
+      "Loss aversion: Feeling a loss more strongly than a gain.",
+      "Overconfidence: Seeing your skill as greater than it is."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "psychology-discipline",
+    "category": "psychology",
+    "level": 3,
+    "order": 11,
+    "titleTr": "Disiplin: işlem planı ve günlük",
+    "titleEn": "Discipline: trading plan and journal",
+    "summaryTr": "Tutarlılık için yazılı bir plan.",
+    "summaryEn": "A written plan for consistency.",
+    "bodyTr": [
+      "Bir işlem planı şunları içerir: hangi piyasalar, hangi kurulum, giriş ve çıkış kuralları, işlem başına risk ve günlük kayıp limiti.",
+      "Günlük, planın uygulanıp uygulanmadığını ölçer. Sonucu değil, süreci puanlayın: plana uydum mu? İyi süreçle alınan zarar kötü değildir.",
+      "Haftalık incelemede en sık hatayı bulun ve bir sonraki hafta yalnızca onu düzeltmeye odaklanın."
+    ],
+    "bodyEn": [
+      "A trading plan covers: which markets, which setup, entry and exit rules, risk per trade and a daily loss limit.",
+      "The journal measures whether you followed the plan. Score the process, not the outcome: did I follow the plan? A loss from a good process is not bad.",
+      "In the weekly review find the most frequent mistake and focus only on fixing it next week."
+    ],
+    "exampleTr": "Örnek: Günlük kayıp limiti %3 ise o gün %3 zarara ulaşınca işlem durdurulur.",
+    "exampleEn": "Example: with a 3% daily loss limit, trading stops for the day once 3% is lost.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Bana kısa bir işlem planı şablonu çıkar ve doldurmama yardım et.",
+    "aiPromptEn": "Draft a short trading-plan template and help me fill it in.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "İşlem planında hangisi bulunmalıdır?",
+        "promptEn": "Which belongs in a trading plan?",
+        "optionsTr": [
+          "Giriş, çıkış ve risk kuralları",
+          "Sadece hedef kâr",
+          "Hisse tavsiyeleri"
+        ],
+        "optionsEn": [
+          "Entry, exit and risk rules",
+          "Only a profit target",
+          "Stock tips"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Plan, kararları önceden kurallaştırır.",
+        "explanationEn": "A plan turns decisions into rules in advance."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Günlükte neyi puanlamak daha doğrudur?",
+        "promptEn": "What is better to score in a journal?",
+        "optionsTr": [
+          "Süreci (plana uyum)",
+          "Sadece sonucu",
+          "Hava durumunu"
+        ],
+        "optionsEn": [
+          "The process (plan adherence)",
+          "Only the outcome",
+          "The weather"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Sonuç şansa bağlı olabilir; süreç kontrol edilebilir.",
+        "explanationEn": "Outcomes can be luck; the process is controllable."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Günlük kayıp limiti ne işe yarar?",
+        "promptEn": "What does a daily loss limit do?",
+        "optionsTr": [
+          "Kötü günlerde zararı sınırlar",
+          "Kârı artırır",
+          "Komisyonu azaltır"
+        ],
+        "optionsEn": [
+          "Limits losses on bad days",
+          "Increases profit",
+          "Reduces commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Limit, duygusal telafi işlemlerini engeller.",
+        "explanationEn": "The limit prevents emotional recovery trades."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Haftalık incelemede ne yapılmalıdır?",
+        "promptEn": "What should a weekly review do?",
+        "optionsTr": [
+          "En sık hatayı bulup tek bir düzeltmeye odaklanmak",
+          "Tüm kuralları değiştirmek",
+          "Günlüğü silmek"
+        ],
+        "optionsEn": [
+          "Find the most frequent mistake and focus on one fix",
+          "Change every rule",
+          "Delete the journal"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Tek bir odak, gelişimi ölçülebilir kılar.",
+        "explanationEn": "One focus makes improvement measurable."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Kuralları yazın.",
+      "İşlem öncesi kontrol listesi kullanın.",
+      "İhlalleri kaydedin.",
+      "Haftalık gözden geçirin."
+    ],
+    "mistakesTr": [
+      "Kuralları yazılı tutmamak.",
+      "Duygusal işlem yapmak.",
+      "Zararı telafi etmeye çalışmak."
+    ],
+    "glossaryTr": [
+      "Disiplin: Plana uyma.",
+      "Kontrol listesi: İşlem öncesi adımlar.",
+      "İntikam işlemi: Kaybı hızla telafi çabası."
+    ],
+    "stepsEn": [
+      "Write down the rules.",
+      "Use a pre-trade checklist.",
+      "Record violations.",
+      "Review weekly."
+    ],
+    "mistakesEn": [
+      "Not keeping the rules in writing.",
+      "Trading emotionally.",
+      "Trying to make a loss back."
+    ],
+    "glossaryEn": [
+      "Discipline: Following the plan.",
+      "Checklist: Steps before a trade.",
+      "Revenge trade: A rush to recover a loss quickly."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "markets-bist",
+    "category": "markets",
+    "level": 2,
+    "order": 12,
+    "titleTr": "BIST'e özgü bilgiler",
+    "titleEn": "Borsa Istanbul essentials",
+    "summaryTr": "Fiyat limitleri, lot ve seans mantığı.",
+    "summaryEn": "Price limits, lots and session logic.",
+    "bodyTr": [
+      "Borsa İstanbul'da pay piyasasında hisseler bir önceki kapanışa göre günlük belirli bir yüzde bandında (genellikle ±%10) işlem görür; üst sınır tavan, alt sınır tabandır.",
+      "Hisseler lot (adet) bazında alınıp satılır ve her fiyat aralığının bir fiyat adımı (tick) vardır; emir fiyatı bu adıma uymalıdır. ARGENT'te lot ve tick bilgisi her sembolün altında gösterilir.",
+      "BIST'te işlemler Türk lirası cinsindendir; bu yüzden TL bazlı getiri ile döviz bazlı getiri farklı olabilir. ARGENT BIST fiyatlarını eğitim amaçlı simüle eder."
+    ],
+    "bodyEn": [
+      "On Borsa Istanbul's equity market, shares trade within a daily percentage band from the previous close (generally ±10%); the upper limit is called 'tavan' (ceiling) and the lower 'taban' (floor).",
+      "Shares trade in lots and each price range has a tick size; an order price must follow it. ARGENT shows lot and tick size under each symbol.",
+      "BIST trades are denominated in Turkish lira, so TRY returns can differ from FX-adjusted returns. ARGENT simulates BIST prices for education."
+    ],
+    "exampleTr": "Örnek: Önceki kapanış 100 TL ise ±%10 bandında fiyat 90 ile 110 TL arasında işlem görür.",
+    "exampleEn": "Example: with a previous close of 100 TRY, price can trade between 90 and 110 TRY under a ±10% band.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "BIST'te tavan-taban ve fiyat adımı kavramlarını bir örnekle ARGENT'te göster.",
+    "aiPromptEn": "Show BIST price limits and tick size with an example in ARGENT.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Önceki kapanış 50 TL ve band ±%10 ise tavan fiyat kaçtır?",
+        "promptEn": "With a previous close of 50 TRY and a ±10% band, what is the ceiling price?",
+        "optionsTr": [
+          "55 TL",
+          "45 TL",
+          "60 TL"
+        ],
+        "optionsEn": [
+          "55 TRY",
+          "45 TRY",
+          "60 TRY"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "50 x 1,10 = 55.",
+        "explanationEn": "50 x 1.10 = 55."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Fiyat adımı (tick) neden önemlidir?",
+        "promptEn": "Why does tick size matter?",
+        "optionsTr": [
+          "Emir fiyatı bu adıma uymalıdır",
+          "Komisyonu belirler",
+          "Hisse sayısını belirler"
+        ],
+        "optionsEn": [
+          "Order prices must follow it",
+          "It sets commission",
+          "It sets share count"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Adıma uymayan fiyatlı emirler reddedilir.",
+        "explanationEn": "Orders with prices off the tick are rejected."
+      },
+      {
+        "id": "q3",
+        "promptTr": "'Taban' ne demektir?",
+        "promptEn": "What does 'taban' mean?",
+        "optionsTr": [
+          "Günlük izin verilen en düşük fiyat",
+          "Günlük en yüksek fiyat",
+          "Ortalama fiyat"
+        ],
+        "optionsEn": [
+          "The lowest price allowed for the day",
+          "The daily high",
+          "The average price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Taban, günlük fiyat bandının alt sınırıdır.",
+        "explanationEn": "Taban is the lower bound of the daily price band."
+      },
+      {
+        "id": "q4",
+        "promptTr": "BIST hisseleri hangi para biriminde işlem görür?",
+        "promptEn": "In what currency do BIST shares trade?",
+        "optionsTr": [
+          "Türk lirası",
+          "ABD doları",
+          "Euro"
+        ],
+        "optionsEn": [
+          "Turkish lira",
+          "US dollar",
+          "Euro"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "BIST pay piyasası TL cinsindendir; döviz riski TL bazlı getiriyi etkileyebilir.",
+        "explanationEn": "The BIST equity market is TRY-denominated; FX moves can affect real returns."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "BIST işlem saatlerini öğrenin.",
+      "Tavan/taban kurallarına bakın.",
+      "Likiditeyi kontrol edin.",
+      "Küçük pozisyonla başlayın."
+    ],
+    "mistakesTr": [
+      "Fiyat limitlerini bilmemek.",
+      "Düşük likidite hissede büyük emir vermek.",
+      "Simülasyon fiyatını gerçek sanmak."
+    ],
+    "glossaryTr": [
+      "BIST: Borsa İstanbul.",
+      "Tavan/taban: Günlük fiyat limitleri.",
+      "Lot: BIST’te işlem birimi."
+    ],
+    "stepsEn": [
+      "Learn the BIST trading hours.",
+      "Look at the price limit rules.",
+      "Check liquidity.",
+      "Start with a small position."
+    ],
+    "mistakesEn": [
+      "Not knowing the price limits.",
+      "Placing a large order in a low-liquidity stock.",
+      "Mistaking the simulation price for the real one."
+    ],
+    "glossaryEn": [
+      "BIST: Borsa Istanbul.",
+      "Limit up/down: Daily price limits.",
+      "Lot: The trading unit on BIST."
+    ],
+    "chartSymbol": "",
+    "interactive": ""
+  },
+  {
+    "id": "markets-crypto",
+    "category": "markets",
+    "level": 2,
+    "order": 13,
+    "titleTr": "Kripto piyasasının özellikleri",
+    "titleEn": "How crypto markets differ",
+    "summaryTr": "7/24 işlem, yüksek oynaklık ve likidite farkları.",
+    "summaryEn": "24/7 trading, high volatility and liquidity differences.",
+    "bodyTr": [
+      "Kripto piyasaları haftanın 7 günü, günün 24 saati açıktır. Kapanış ve açılış boşlukları olmadığı için fiyat herhangi bir saatte hızlı hareket edebilir.",
+      "Oynaklık genellikle hisse senetlerinden yüksektir. Bu, hem fırsat hem risk demektir; pozisyon büyüklüğünü ve zarar durdurmayı daha dikkatli ayarlamak gerekir.",
+      "Likidite varlıktan varlığa çok değişir. Düşük hacimli coinlerde makas geniştir ve büyük emirler fiyatı belirgin biçimde kaydırır (slippage)."
+    ],
+    "bodyEn": [
+      "Crypto markets are open 24 hours a day, 7 days a week. With no open or close gaps, price can move fast at any hour.",
+      "Volatility is generally higher than for stocks. That means both opportunity and risk, so position size and stops need extra care.",
+      "Liquidity varies widely between assets. Low-volume coins have wide spreads and large orders move price noticeably (slippage)."
+    ],
+    "exampleTr": "Örnek: Günlük oynaklığı %5 olan bir varlıkta %2'lik bir zarar durdurma çok kolay tetiklenebilir.",
+    "exampleEn": "Example: for an asset with 5% daily volatility, a 2% stop-loss can be triggered very easily.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Seçili kripto sembolünün oynaklığını ve likiditesini sade bir dille değerlendir.",
+    "aiPromptEn": "Assess the selected crypto symbol's volatility and liquidity in plain language.",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Kripto piyasası ne zaman açıktır?",
+        "promptEn": "When is the crypto market open?",
+        "optionsTr": [
+          "7/24",
+          "Sadece hafta içi gündüz",
+          "Sadece hafta sonu"
+        ],
+        "optionsEn": [
+          "24/7",
+          "Weekday daytime only",
+          "Weekends only"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kriptoda kapanış saati yoktur.",
+        "explanationEn": "Crypto has no closing time."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Yüksek oynaklık pozisyon büyüklüğünü nasıl etkilemelidir?",
+        "promptEn": "How should high volatility affect position size?",
+        "optionsTr": [
+          "Daha küçük pozisyon gerektirir",
+          "Daha büyük pozisyon gerektirir",
+          "Etkilemez"
+        ],
+        "optionsEn": [
+          "It calls for a smaller size",
+          "It calls for a larger size",
+          "It does not matter"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Aynı riski korumak için oynaklık arttıkça adet azalır.",
+        "explanationEn": "To keep the same risk, size shrinks as volatility rises."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Düşük likidite neye yol açar?",
+        "promptEn": "What does low liquidity cause?",
+        "optionsTr": [
+          "Geniş makas ve daha fazla kayma",
+          "Daha ucuz işlem",
+          "Sabit fiyat"
+        ],
+        "optionsEn": [
+          "Wide spreads and more slippage",
+          "Cheaper trades",
+          "A fixed price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Az alıcı-satıcı olduğunda emirler fiyatı daha çok kaydırır.",
+        "explanationEn": "With few buyers and sellers, orders move price more."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Çok dar bir zarar durdurma yüksek oynaklıkta ne yapar?",
+        "promptEn": "What does a very tight stop do in high volatility?",
+        "optionsTr": [
+          "Sık sık gürültüyle tetiklenir",
+          "Hiç tetiklenmez",
+          "Kârı garanti eder"
+        ],
+        "optionsEn": [
+          "It gets triggered often by noise",
+          "It never triggers",
+          "It guarantees profit"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Stop, gürültünün dışında bir seviyeye konmalıdır.",
+        "explanationEn": "Place the stop outside normal noise."
+      }
+    ],
+    "active": true,
+    "stepsTr": [
+      "Pariteyi anlayın (ör. BTC/USDT).",
+      "7/24 işlem olduğunu unutmayın.",
+      "Oynaklığa göre pozisyonu küçültün.",
+      "Kaynağı kontrol edin."
+    ],
+    "mistakesTr": [
+      "Aşırı kaldıraç varsaymak.",
+      "Gece gelen hareketleri izlememek.",
+      "Tek borsa verisine körü körüne güvenmek."
+    ],
+    "glossaryTr": [
+      "Parite: İki varlığın oranı.",
+      "USDT: Dolara endeksli stabil coin.",
+      "Oynaklık: Fiyat dalgalanması."
+    ],
+    "stepsEn": [
+      "Understand the pair (e.g. BTC/USDT).",
+      "Remember that it trades 24/7.",
+      "Reduce the position according to volatility.",
+      "Check the source."
+    ],
+    "mistakesEn": [
+      "Assuming excessive leverage.",
+      "Not watching moves that come overnight.",
+      "Blindly trusting the data of a single exchange."
+    ],
+    "glossaryEn": [
+      "Pair: The ratio of two assets.",
+      "USDT: A stablecoin pegged to the dollar.",
+      "Volatility: Price fluctuation."
+    ],
+    "chartSymbol": "BTCUSDT",
+    "interactive": ""
+  },
+  {
+    "id": "candlestick-basics",
+    "category": "technical",
+    "level": 1,
+    "order": 14,
+    "titleTr": "Mum grafiği nasıl okunur?",
+    "titleEn": "How to read a candlestick chart",
+    "summaryTr": "Açılış, kapanış, en yüksek ve en düşük fiyatı tek mumda görmek.",
+    "summaryEn": "Seeing the open, close, high and low in a single candle.",
+    "bodyTr": [
+      "Bir mum, seçilen zaman diliminde (örneğin 1 saat) dört fiyatı özetler: açılış, en yüksek, en düşük ve kapanış. Gövde açılış ile kapanış arasındaki mesafeyi, ince çizgiler (fitil) ise o sürede görülen uç fiyatları gösterir.",
+      "Kapanış açılıştan yüksekse mum yükseliş mumudur (çoğu platformda yeşil); düşükse düşüş mumudur (kırmızı). Uzun gövde, alıcı ya da satıcının dönem boyunca baskın olduğunu; uzun fitil ise fiyatın o uca gidip geri döndüğünü gösterir.",
+      "Tek bir mum kehanet değildir; bağlamıyla okunur. Aynı mum, güçlü bir yükselişin sonunda başka, yatay bir piyasada başka anlam taşır. Bu yüzden önce genel yöne, sonra mumun şekline bakın."
+    ],
+    "bodyEn": [
+      "A candle summarises four prices for the chosen time frame (for example 1 hour): the open, the high, the low and the close. The body shows the distance between the open and the close, while the thin lines (wicks) show the extreme prices reached during that period.",
+      "If the close is above the open, it is a bullish candle (green on most platforms); if it is lower, it is a bearish candle (red). A long body means buyers or sellers dominated the period; a long wick means price travelled to that extreme and was pushed back.",
+      "A single candle is not a prophecy; it is read in context. The same candle means one thing at the end of a strong rally and another in a sideways market. So look at the overall direction first, then at the shape of the candle."
+    ],
+    "exampleTr": "Örnek: Açılış 100, en yüksek 108, en düşük 99, kapanış 106 ise gövde 100–106 arasıdır, üst fitil 106–108, alt fitil 99–100 arasıdır. Alıcılar dönemi güçlü kapatmıştır.",
+    "exampleEn": "Example: If the open is 100, the high 108, the low 99 and the close 106, the body spans 100–106, the upper wick 106–108 and the lower wick 99–100. Buyers closed the period strongly.",
+    "chart": [],
+    "chartCaptionTr": "Gerçek fiyat akışı: son hareketlere bakıp yön, tepe ve dip noktalarını birlikte yorumlayın.",
+    "chartCaptionEn": "Real price flow: look at the latest moves and read the direction, highs and lows together.",
+    "aiPromptTr": "Uygulamadaki BTCUSDT grafiğindeki son mumu benimle adım adım oku ve bana bir kontrol sorusu sor.",
+    "aiPromptEn": "Walk me step by step through the latest candle on the BTCUSDT chart in the app and ask me one check question.",
+    "stepsTr": [
+      "Grafikte zaman dilimini seçin (ör. 1 saat) ve tek bir muma odaklanın.",
+      "Gövdenin rengine bakın: kapanış açılışın üstünde mi altında mı?",
+      "Fitillere bakın: fiyat nereye uzanıp geri döndü?",
+      "Önceki 5–10 muma bakıp mumu genel yön içinde değerlendirin."
+    ],
+    "stepsEn": [
+      "Choose a time frame on the chart (e.g. 1 hour) and focus on a single candle.",
+      "Look at the colour of the body: is the close above or below the open?",
+      "Look at the wicks: where did price stretch to and then come back from?",
+      "Check the previous 5–10 candles and judge this candle within the overall direction."
+    ],
+    "mistakesTr": [
+      "Tek bir muma bakıp işlem kararı vermek.",
+      "Farklı zaman dilimlerini karıştırmak: 1 dakikalık mum ile günlük mum aynı ağırlıkta değildir.",
+      "Fitili ‘hata’ sanmak; fitil, fiyatın reddedildiği seviyeyi gösterir."
+    ],
+    "mistakesEn": [
+      "Making a trading decision from a single candle.",
+      "Mixing up time frames: a 1-minute candle does not carry the same weight as a daily candle.",
+      "Treating a wick as a ‘mistake’; a wick shows the level where price was rejected."
+    ],
+    "glossaryTr": [
+      "Gövde: Açılış ve kapanış arasındaki kalın bölüm.",
+      "Fitil (gölge): Gövdenin dışındaki ince çizgi; en yüksek/en düşük fiyatı gösterir.",
+      "Zaman dilimi: Her mumun kapsadığı süre."
+    ],
+    "glossaryEn": [
+      "Body: The thick part between the open and the close.",
+      "Wick (shadow): The thin line outside the body; it shows the highest/lowest price.",
+      "Time frame: The period each candle covers."
+    ],
+    "chartSymbol": "BTCUSDT",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Bir mumun gövdesi neyi gösterir?",
+        "promptEn": "What does the body of a candle show?",
+        "optionsTr": [
+          "Açılış ve kapanış arasındaki farkı",
+          "Günün hacmini",
+          "En yüksek ve en düşük fiyatı"
+        ],
+        "optionsEn": [
+          "The difference between the open and the close",
+          "The day's volume",
+          "The highest and lowest price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Gövde açılış ile kapanış arasındadır; uç fiyatlar fitille gösterilir.",
+        "explanationEn": "The body sits between the open and the close; the extreme prices are shown by the wicks."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Uzun üst fitil çoğunlukla ne anlatır?",
+        "promptEn": "What does a long upper wick usually tell you?",
+        "optionsTr": [
+          "Fiyat yukarı gitti ama satıcılar geri çekti",
+          "Hacim düşük",
+          "Mum kesin düşüş getirir"
+        ],
+        "optionsEn": [
+          "Price rose but sellers pushed it back",
+          "Volume is low",
+          "The candle guarantees a decline"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Uzun fitil, fiyatın o seviyeden reddedildiğini gösterebilir ama tek başına kesinlik vermez.",
+        "explanationEn": "A long wick can show that price was rejected from that level, but on its own it gives no certainty."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Kapanış açılıştan yüksekse mum nasıl adlandırılır?",
+        "promptEn": "What is a candle called when the close is above the open?",
+        "optionsTr": [
+          "Yükseliş mumu",
+          "Düşüş mumu",
+          "Boşluk mumu"
+        ],
+        "optionsEn": [
+          "A bullish candle",
+          "A bearish candle",
+          "A gap candle"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kapanış > açılış yükseliş mumudur.",
+        "explanationEn": "Close > open is a bullish candle."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Mumu doğru yorumlamak için ne gerekir?",
+        "promptEn": "What do you need to read a candle correctly?",
+        "optionsTr": [
+          "Önceki hareketler ve genel yön",
+          "Sadece mum rengi",
+          "Sadece fitil boyu"
+        ],
+        "optionsEn": [
+          "Previous moves and the overall direction",
+          "Only the candle colour",
+          "Only the wick length"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Mum bağlamıyla anlam kazanır.",
+        "explanationEn": "A candle gains meaning from its context."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "support-resistance",
+    "category": "technical",
+    "level": 1,
+    "order": 15,
+    "titleTr": "Destek ve direnç seviyeleri",
+    "titleEn": "Support and resistance",
+    "summaryTr": "Fiyatın tekrar tekrar durduğu ya da döndüğü bölgeler.",
+    "summaryEn": "Zones where price repeatedly stops or turns around.",
+    "bodyTr": [
+      "Destek, fiyatın düşerken alıcıların devreye girip toparlanmasına yol açtığı bölgedir. Direnç ise yükselirken satıcıların çoğaldığı ve fiyatın geri döndüğü bölgedir. Bunlar kesin çizgiler değil, çoğunlukla ‘bölge’lerdir.",
+      "Bir seviye ne kadar çok test edilip tutunduysa o kadar dikkat çeker. Seviye güçlü bir hacimle aşılırsa roller değişebilir: kırılan direnç çoğu zaman yeni destek olarak denenir.",
+      "Bu seviyeler emir planlamasında işe yarar: giriş, zarar durdur (stop-loss) ve hedef seviyesini rastgele değil, grafikteki anlamlı bölgelere göre belirlersiniz."
+    ],
+    "bodyEn": [
+      "Support is the zone where buyers step in as price falls and cause a recovery. Resistance is the zone where sellers increase as price rises and price turns back. These are not exact lines; they are usually ‘zones’.",
+      "The more often a level has been tested and held, the more attention it attracts. If the level is broken on strong volume, roles can swap: a broken resistance is often retested as new support.",
+      "These levels help with order planning: you set your entry, stop-loss and target according to meaningful zones on the chart instead of at random."
+    ],
+    "exampleTr": "Örnek: Fiyat 95 civarında üç kez geri döndüyse 95 bölgesi destektir. Alım yapıyorsanız stop-loss’u 95’in biraz altına koymak mantıklıdır; çünkü orada tutunamıyorsa senaryo bozulmuştur.",
+    "exampleEn": "Example: If price turned back three times around 95, the 95 zone is support. If you are buying, it makes sense to place the stop-loss slightly below 95, because if it cannot hold there, the scenario has failed.",
+    "chart": [],
+    "chartCaptionTr": "Grafikte fiyatın birkaç kez döndüğü bölgeleri bulmayı deneyin.",
+    "chartCaptionEn": "Try to find the zones where price has turned several times on the chart.",
+    "aiPromptTr": "BTCUSDT grafiğinde olası destek ve direnç bölgelerini nasıl bulacağımı göster.",
+    "aiPromptEn": "Show me how to find possible support and resistance zones on the BTCUSDT chart.",
+    "stepsTr": [
+      "Daha uzun bir zaman diliminde belirgin tepe ve dipleri işaretleyin.",
+      "Fiyatın en az 2–3 kez döndüğü bölgeleri çizgi değil bant olarak işaretleyin.",
+      "Bandın altına/üstüne stop-loss seviyenizi yerleştirin.",
+      "Hedefinizi bir sonraki karşıt seviyenin önüne koyun."
+    ],
+    "stepsEn": [
+      "On a longer time frame, mark the clear highs and lows.",
+      "Mark the zones where price turned at least 2–3 times as bands, not lines.",
+      "Place your stop-loss below/above the band.",
+      "Put your target just in front of the next opposing level."
+    ],
+    "mistakesTr": [
+      "Seviyeyi tek bir kesin fiyat sanmak.",
+      "Çok fazla çizgi çizip grafiği anlamsız hale getirmek.",
+      "Kırılımı hacim ve kapanışla teyit etmeden işlem yapmak."
+    ],
+    "mistakesEn": [
+      "Treating a level as one exact price.",
+      "Drawing so many lines that the chart becomes meaningless.",
+      "Trading a breakout without confirming it with volume and the close."
+    ],
+    "glossaryTr": [
+      "Destek: Alıcıların toplandığı bölge.",
+      "Direnç: Satıcıların toplandığı bölge.",
+      "Kırılım: Fiyatın bir seviyeyi belirgin biçimde aşması."
+    ],
+    "glossaryEn": [
+      "Support: A zone where buyers gather.",
+      "Resistance: A zone where sellers gather.",
+      "Breakout: Price clearly moving beyond a level."
+    ],
+    "chartSymbol": "BTCUSDT",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Destek seviyesi nedir?",
+        "promptEn": "What is a support level?",
+        "optionsTr": [
+          "Düşen fiyatın alıcılarla durma eğiliminde olduğu bölge",
+          "Fiyatın asla altına inmeyeceği çizgi",
+          "Günlük en yüksek fiyat"
+        ],
+        "optionsEn": [
+          "A zone where falling price tends to stop because of buyers",
+          "A line price will never go below",
+          "The day's highest price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Destek kesin değildir; alıcı ilgisinin yoğun olduğu bölgedir.",
+        "explanationEn": "Support is not exact; it is a zone with heavy buyer interest."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Kırılan bir direnç sonrasında ne olabilir?",
+        "promptEn": "What can happen after a resistance is broken?",
+        "optionsTr": [
+          "Yeni destek gibi test edilebilir",
+          "Mutlaka kaybolur",
+          "Hacim sıfırlanır"
+        ],
+        "optionsEn": [
+          "It can be tested like new support",
+          "It always disappears",
+          "Volume resets to zero"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Roller değişimi sık görülür ama garanti değildir.",
+        "explanationEn": "Role reversal is common but not guaranteed."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Seviyeleri neden bant olarak düşünmeliyiz?",
+        "promptEn": "Why should we think of levels as bands?",
+        "optionsTr": [
+          "Fiyat tam çizgide değil bölgede tepki verir",
+          "Daha çok çizgi çizmek için",
+          "Bant kuralı yoktur"
+        ],
+        "optionsEn": [
+          "Price reacts in a zone, not exactly on a line",
+          "To draw more lines",
+          "There is no band rule"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Piyasada tepkiler çoğunlukla bir aralıkta gerçekleşir.",
+        "explanationEn": "Reactions in the market usually happen within a range."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Stop-loss seviyesi için en mantıklı yer neresidir?",
+        "promptEn": "Where is the most sensible place for a stop-loss?",
+        "optionsTr": [
+          "Senaryonun bozulduğu seviyenin ötesi",
+          "Girişin hemen yanı",
+          "Rastgele yuvarlak sayı"
+        ],
+        "optionsEn": [
+          "Beyond the level where the scenario fails",
+          "Right next to the entry",
+          "A random round number"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Stop, işlem fikrinin geçersiz olduğu noktaya konur.",
+        "explanationEn": "The stop goes where the trade idea is invalidated."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "moving-averages",
+    "category": "technical",
+    "level": 2,
+    "order": 16,
+    "titleTr": "Hareketli ortalamalar",
+    "titleEn": "Moving averages",
+    "summaryTr": "Gürültüyü azaltıp trendi görmeye yarayan en yaygın gösterge.",
+    "summaryEn": "The most common indicator for reducing noise and seeing the trend.",
+    "bodyTr": [
+      "Hareketli ortalama (MA), son N mumun kapanış ortalamasıdır ve her yeni mumda kayar. Fiyatın günlük gürültüsünü yumuşatarak yönü görmenizi sağlar. Basit (SMA) tüm mumlara eşit, üstel (EMA) ise yakın mumlara daha çok ağırlık verir.",
+      "Fiyat ortalamanın üstündeyse ve ortalama yukarı eğimliyse eğilim yükseliştir; tersi düşüştür. Kısa ve uzun ortalamanın kesişmesi (ör. 20 ile 50) yön değişimi için bir ipucu olarak kullanılır.",
+      "MA gecikmeli bir göstergedir: olanı geç, ama daha temiz gösterir. Yatay piyasada çok sayıda yanlış sinyal üretir; bu yüzden tek başına değil, seviye ve hacimle birlikte kullanılır."
+    ],
+    "bodyEn": [
+      "A moving average (MA) is the average of the last N closes and it slides with every new candle. By smoothing out the daily noise of price, it lets you see the direction. A simple average (SMA) weights all candles equally, while an exponential one (EMA) gives more weight to recent candles.",
+      "If price is above the average and the average slopes upward, the trend is up; the opposite is a downtrend. A crossover of a short and a long average (e.g. 20 and 50) is used as a hint of a change in direction.",
+      "An MA is a lagging indicator: it shows what has happened late, but more cleanly. In a sideways market it produces many false signals, so it is used together with levels and volume, not on its own."
+    ],
+    "exampleTr": "Örnek: Son 5 kapanış 10, 11, 12, 11, 11 ise 5 periyotluk SMA (10+11+12+11+11)/5 = 11'dir.",
+    "exampleEn": "Example: If the last 5 closes are 10, 11, 12, 11, 11, the 5-period SMA is (10+11+12+11+11)/5 = 11.",
+    "chart": [],
+    "chartCaptionTr": "Fiyat hareketine bakarak ortalamanın yumuşatma etkisini düşünün.",
+    "chartCaptionEn": "Look at the price movement and think about the smoothing effect of the average.",
+    "aiPromptTr": "MA 20 ve MA 50 kesişimini ARGENT'te bir sembol üzerinden anlat.",
+    "aiPromptEn": "Explain the MA 20 and MA 50 crossover using a symbol in ARGENT.",
+    "stepsTr": [
+      "Grafiğe 20 ve 50 periyotluk bir EMA ekleyin.",
+      "Fiyatın ortalamaya göre konumuna ve ortalamanın eğimine bakın.",
+      "Kısa ortalama uzunu yukarı keserse olası güçlenme, aşağı keserse zayıflama olarak not edin.",
+      "Teyit için destek/direnç ve hacme bakın."
+    ],
+    "stepsEn": [
+      "Add a 20-period and a 50-period EMA to the chart.",
+      "Look at the position of price relative to the average and the slope of the average.",
+      "Note it as possible strengthening if the short average crosses the long one upward, and weakening if it crosses downward.",
+      "Check support/resistance and volume for confirmation."
+    ],
+    "mistakesTr": [
+      "Kesişmeyi kesin al/sat emri sanmak.",
+      "Yatay piyasada ortalamalara güvenmek.",
+      "Çok fazla ortalama ekleyip grafiği karmaşıklaştırmak."
+    ],
+    "mistakesEn": [
+      "Treating a crossover as a sure buy/sell order.",
+      "Trusting averages in a sideways market.",
+      "Adding too many averages and cluttering the chart."
+    ],
+    "glossaryTr": [
+      "SMA: Basit hareketli ortalama.",
+      "EMA: Yakın verilere ağırlık veren üstel ortalama.",
+      "Gecikme: Göstergenin fiyatın gerisinden gelmesi."
+    ],
+    "glossaryEn": [
+      "SMA: Simple moving average.",
+      "EMA: An exponential average that weights recent data more.",
+      "Lag: The indicator arriving behind price."
+    ],
+    "chartSymbol": "BTCUSDT",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Hareketli ortalama neyi yapar?",
+        "promptEn": "What does a moving average do?",
+        "optionsTr": [
+          "Fiyatı yumuşatıp trendi gösterir",
+          "Geleceği kesin tahmin eder",
+          "Hacmi ölçer"
+        ],
+        "optionsEn": [
+          "Smooths price and shows the trend",
+          "Predicts the future with certainty",
+          "Measures volume"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "MA gürültüyü azaltan gecikmeli bir göstergedir.",
+        "explanationEn": "An MA is a lagging indicator that reduces noise."
+      },
+      {
+        "id": "q2",
+        "promptTr": "EMA ile SMA farkı nedir?",
+        "promptEn": "What is the difference between EMA and SMA?",
+        "optionsTr": [
+          "EMA yakın verilere daha çok ağırlık verir",
+          "EMA hacim kullanır",
+          "Fark yoktur"
+        ],
+        "optionsEn": [
+          "EMA gives more weight to recent data",
+          "EMA uses volume",
+          "There is no difference"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "EMA son verilere daha duyarlıdır.",
+        "explanationEn": "EMA is more sensitive to recent data."
+      },
+      {
+        "id": "q3",
+        "promptTr": "MA en çok hangi piyasada yanlış sinyal üretir?",
+        "promptEn": "In which market does an MA produce the most false signals?",
+        "optionsTr": [
+          "Yatay piyasada",
+          "Güçlü trendde",
+          "Hiçbirinde"
+        ],
+        "optionsEn": [
+          "A sideways market",
+          "A strong trend",
+          "None"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yatay piyasada fiyat ortalamayı sık keser.",
+        "explanationEn": "In a sideways market price crosses the average often."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Kısa ortalama uzun ortalamayı yukarı keserse neyi düşünebiliriz?",
+        "promptEn": "What can we think if the short average crosses the long average upward?",
+        "optionsTr": [
+          "Olası yükseliş ivmesi, teyide ihtiyaç var",
+          "Kesin alım",
+          "Kesin düşüş"
+        ],
+        "optionsEn": [
+          "Possible bullish momentum, confirmation needed",
+          "A sure buy",
+          "A sure decline"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kesişme ipucudur, garanti değildir.",
+        "explanationEn": "A crossover is a hint, not a guarantee."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "volume-basics",
+    "category": "technical",
+    "level": 2,
+    "order": 17,
+    "titleTr": "Hacim ne anlatır?",
+    "titleEn": "What volume tells you",
+    "summaryTr": "Hareketin arkasındaki katılımı ölçmek.",
+    "summaryEn": "Measuring the participation behind a move.",
+    "bodyTr": [
+      "Hacim, belirli sürede el değiştiren varlık miktarıdır. Fiyat hareketine ne kadar kişinin katıldığını gösterir. Aynı fiyat artışı düşük hacimle zayıf, yüksek hacimle daha güvenilir kabul edilir.",
+      "Kırılımlarda hacim önemlidir: bir direnç yüksek hacimle aşılırsa hareket daha ciddi sayılır. Fiyat yeni tepe yaparken hacim azalıyorsa, hareketin gücünün azaldığı şüphesi doğar.",
+      "Ancak hacim verisi kaynağa göre değişir; kripto piyasalarında borsa bazlı farklar olabilir. Hacmi mutlak sayı olarak değil, kendi ortalamasına göre değerlendirin."
+    ],
+    "bodyEn": [
+      "Volume is the amount of an asset that changes hands in a given period. It shows how many people took part in a price move. The same price rise is considered weak on low volume and more reliable on high volume.",
+      "Volume matters in breakouts: if a resistance is broken on high volume, the move is taken more seriously. If volume falls while price makes a new high, doubt arises that the strength of the move is fading.",
+      "However, volume data varies by source; in crypto markets there can be differences between exchanges. Judge volume not as an absolute number but relative to its own average."
+    ],
+    "exampleTr": "Örnek: Bir hissede günlük ortalama hacim 1 milyon iken kırılım günü 3 milyon olduysa, kırılım normal günlerden üç kat fazla ilgi görmüş demektir.",
+    "exampleEn": "Example: If a stock's average daily volume is 1 million and it was 3 million on the breakout day, the breakout drew three times more interest than a normal day.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Grafiğin altındaki hacim çubuklarını açın.",
+      "Son 20 mumun ortalama hacmini göz kararı belirleyin.",
+      "Önemli bir fiyat hareketinde hacmin ortalamanın üstünde olup olmadığına bakın.",
+      "Fiyat ve hacmin uyumsuzluğunu (fiyat yukarı, hacim aşağı) not edin."
+    ],
+    "stepsEn": [
+      "Turn on the volume bars below the chart.",
+      "Estimate by eye the average volume of the last 20 candles.",
+      "On an important price move, check whether volume is above the average.",
+      "Note any divergence between price and volume (price up, volume down)."
+    ],
+    "mistakesTr": [
+      "Hacmi tek başına yön sinyali saymak.",
+      "Farklı varlıkların hacimlerini doğrudan kıyaslamak.",
+      "Düşük likiditeli saatlerdeki hareketlere fazla anlam yüklemek."
+    ],
+    "mistakesEn": [
+      "Treating volume alone as a direction signal.",
+      "Comparing the volumes of different assets directly.",
+      "Reading too much into moves during low-liquidity hours."
+    ],
+    "glossaryTr": [
+      "Hacim: Belirli sürede işlem gören miktar.",
+      "Likidite: Varlığın kolay alınıp satılabilme düzeyi.",
+      "Uyumsuzluk: Fiyat ve hacmin ters yönde davranması."
+    ],
+    "glossaryEn": [
+      "Volume: The quantity traded in a given period.",
+      "Liquidity: How easily an asset can be bought and sold.",
+      "Divergence: Price and volume behaving in opposite directions."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Hacim neyi gösterir?",
+        "promptEn": "What does volume show?",
+        "optionsTr": [
+          "Hareketin arkasındaki katılımı",
+          "Şirket kârını",
+          "Kesin yönü"
+        ],
+        "optionsEn": [
+          "The participation behind a move",
+          "Company profit",
+          "The exact direction"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Hacim katılım ölçüsüdür.",
+        "explanationEn": "Volume is a measure of participation."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Yüksek hacimli kırılım neden önemlidir?",
+        "promptEn": "Why is a high-volume breakout important?",
+        "optionsTr": [
+          "Hareketin daha ciddi olabileceğini düşündürür",
+          "Her zaman kâr garantisidir",
+          "Fiyatı sabitler"
+        ],
+        "optionsEn": [
+          "It suggests the move may be more serious",
+          "It is always a guaranteed profit",
+          "It fixes the price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yüksek hacim teyit sağlar ama garanti vermez.",
+        "explanationEn": "High volume gives confirmation but no guarantee."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Fiyat yeni tepe yaparken hacim düşüyorsa?",
+        "promptEn": "What if volume falls while price makes a new high?",
+        "optionsTr": [
+          "Hareketin gücü zayıflıyor olabilir",
+          "Yükseliş kesin devam eder",
+          "Hacim önemsizdir"
+        ],
+        "optionsEn": [
+          "The strength of the move may be fading",
+          "The rise will certainly continue",
+          "Volume is irrelevant"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Uyumsuzluk uyarı işaretidir.",
+        "explanationEn": "Divergence is a warning sign."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Hacmi nasıl değerlendirmeliyiz?",
+        "promptEn": "How should we evaluate volume?",
+        "optionsTr": [
+          "Kendi ortalamasına göre",
+          "Başka varlıkla birebir kıyaslayarak",
+          "Hiç bakmayarak"
+        ],
+        "optionsEn": [
+          "Relative to its own average",
+          "By comparing one-to-one with another asset",
+          "By ignoring it"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Göreli hacim daha anlamlıdır.",
+        "explanationEn": "Relative volume is more meaningful."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "chart-patterns",
+    "category": "technical",
+    "level": 3,
+    "order": 18,
+    "titleTr": "Grafik formasyonlarına giriş",
+    "titleEn": "Introduction to chart patterns",
+    "summaryTr": "Çift tepe, üçgen ve bayrak: ne anlatırlar, ne anlatmazlar.",
+    "summaryEn": "Double top, triangle and flag: what they tell you and what they don't.",
+    "bodyTr": [
+      "Formasyonlar, fiyatın tekrar eden davranışlarını isimlendirir: çift tepe/dip, üçgenler, bayraklar gibi. Amaç kehanet değil, olasılıkları ve riski önceden tanımlamaktır.",
+      "Her formasyonun bir ‘geçersizlik’ noktası vardır. Çift tepede boyun çizgisinin kırılması senaryoyu doğrular; tepenin aşılması senaryoyu çürütür. Doğru kullanım, bu noktayı stop-loss ile eşleştirmektir.",
+      "Formasyonlar öznel olabilir; iki kişi aynı grafikte farklı şey görebilir. Bu yüzden geçmiş grafiklerde pratik yapın ve yalnızca net görünenlere güvenin."
+    ],
+    "bodyEn": [
+      "Patterns give names to recurring price behaviour: double top/bottom, triangles, flags and so on. The aim is not prophecy but to define probabilities and risk in advance.",
+      "Every pattern has an ‘invalidation’ point. In a double top, a break of the neckline confirms the scenario, while a move above the top refutes it. The right way to use this is to pair that point with a stop-loss.",
+      "Patterns can be subjective; two people can see different things on the same chart. So practise on past charts and trust only the ones that look clear."
+    ],
+    "exampleTr": "Örnek: Fiyat 110 civarında iki kez tepe yapıp 100’deki boyun çizgisini aşağı kırarsa, formasyon yüksekliği (10) kadar düşüş hedefi (≈90) düşünülür; 110 üstü kapanış senaryoyu bozar.",
+    "exampleEn": "Example: If price makes two tops around 110 and breaks the neckline at 100 downward, a target equal to the pattern height (10) is considered (≈90); a close above 110 invalidates the scenario.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Net bir tepe/dip yapısı arayın.",
+      "Boyun çizgisi veya sınır çizgilerini çizin.",
+      "Kırılım seviyesini ve geçersizlik seviyesini yazın.",
+      "Hedefi formasyon yüksekliğinden hesaplayın ve risk/ödülü kontrol edin."
+    ],
+    "stepsEn": [
+      "Look for a clear top/bottom structure.",
+      "Draw the neckline or boundary lines.",
+      "Write down the breakout level and the invalidation level.",
+      "Calculate the target from the pattern height and check the risk/reward."
+    ],
+    "mistakesTr": [
+      "Her dalgalanmada formasyon görmek.",
+      "Kırılımı beklemeden işleme girmek.",
+      "Geçersizlik seviyesi belirlememek."
+    ],
+    "mistakesEn": [
+      "Seeing a pattern in every fluctuation.",
+      "Entering a trade without waiting for the breakout.",
+      "Not defining an invalidation level."
+    ],
+    "glossaryTr": [
+      "Boyun çizgisi: Formasyonun kritik destek/direnç çizgisi.",
+      "Hedef: Formasyon yüksekliğinden türetilen olası seviye.",
+      "Geçersizlik: Senaryonun bozulduğu seviye."
+    ],
+    "glossaryEn": [
+      "Neckline: The critical support/resistance line of the pattern.",
+      "Target: A possible level derived from the pattern height.",
+      "Invalidation: The level at which the scenario fails."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Formasyonlar neyi hedefler?",
+        "promptEn": "What do patterns aim at?",
+        "optionsTr": [
+          "Olasılık ve risk tanımlamak",
+          "Kesin tahmin",
+          "Hacmi artırmak"
+        ],
+        "optionsEn": [
+          "Defining probability and risk",
+          "Exact prediction",
+          "Increasing volume"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Formasyonlar olasılık çerçevesidir.",
+        "explanationEn": "Patterns are a probability framework."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Çift tepede kritik seviye nedir?",
+        "promptEn": "What is the critical level in a double top?",
+        "optionsTr": [
+          "Boyun çizgisi",
+          "Açılış fiyatı",
+          "Günlük hacim"
+        ],
+        "optionsEn": [
+          "The neckline",
+          "The opening price",
+          "The daily volume"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Boyun çizgisinin kırılması teyit sağlar.",
+        "explanationEn": "A break of the neckline provides confirmation."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Geçersizlik seviyesi ne işe yarar?",
+        "promptEn": "What is the invalidation level for?",
+        "optionsTr": [
+          "Stop-loss için referans olur",
+          "Hedefi büyütür",
+          "Komisyonu azaltır"
+        ],
+        "optionsEn": [
+          "It is a reference for the stop-loss",
+          "It enlarges the target",
+          "It reduces commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Senaryo bozulduğunda çıkış planı sunar.",
+        "explanationEn": "It gives an exit plan when the scenario fails."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Formasyon analizinin zayıf yönü nedir?",
+        "promptEn": "What is the weakness of pattern analysis?",
+        "optionsTr": [
+          "Öznel olabilir",
+          "Hiç veri gerektirmez",
+          "Sadece kriptoda çalışır"
+        ],
+        "optionsEn": [
+          "It can be subjective",
+          "It needs no data",
+          "It only works in crypto"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yorum kişiden kişiye değişebilir.",
+        "explanationEn": "Interpretation can vary from person to person."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "stop-loss-practice",
+    "category": "risk",
+    "level": 1,
+    "order": 19,
+    "titleTr": "Stop-loss uygulaması",
+    "titleEn": "Stop-loss in practice",
+    "summaryTr": "Kaybı önceden sınırlamak ve simülasyonda denemek.",
+    "summaryEn": "Limiting loss in advance and trying it in the simulation.",
+    "bodyTr": [
+      "Stop-loss, fiyat belirlediğiniz seviyeye geldiğinde pozisyonu kapatan emirdir. Amaç her işlemde kaybı önceden bilinen bir seviyeyle sınırlamaktır.",
+      "Stop seviyesi ‘ne kadar kaybetmeye razıyım’ sorusundan değil, ‘işlem fikrim hangi fiyatta bozulur’ sorusundan çıkar. Sonra pozisyon büyüklüğü bu mesafeye göre ayarlanır.",
+      "Çok dar stop sıradan dalgalanmada tetiklenir, çok geniş stop ise büyük kayıp demektir. Kaygan piyasada stop, belirlenen fiyattan biraz farklı gerçekleşebilir (kayma)."
+    ],
+    "bodyEn": [
+      "A stop-loss is an order that closes the position when price reaches the level you set. The aim is to limit the loss on every trade to a level known in advance.",
+      "The stop level comes not from the question ‘how much am I willing to lose’ but from ‘at what price does my trade idea fail’. Then the position size is adjusted to that distance.",
+      "A stop that is too tight is triggered by ordinary fluctuation, while one that is too wide means a large loss. In a fast market a stop can be filled slightly away from the set price (slippage)."
+    ],
+    "exampleTr": "Örnek: 100’den alıp stop’u 95’e koydunuz; işlem başına riskiniz hisse başına 5’tir. 20 adet aldıysanız azami beklenen kayıp yaklaşık 100’dür.",
+    "exampleEn": "Example: You buy at 100 and put the stop at 95; your risk per trade is 5 per share. If you bought 20 shares, the maximum expected loss is about 100.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Stop-loss seviyesini bir işlemde nasıl belirleyeceğimi örnekle anlat.",
+    "aiPromptEn": "Explain with an example how to decide on a stop-loss level in a trade.",
+    "stepsTr": [
+      "Giriş fiyatını belirleyin.",
+      "Fikrin bozulduğu stop seviyesini belirleyin.",
+      "Aşağıdaki simülasyonda stop’u kaydırıp sonucu görün.",
+      "Mantıklıysa uygulamanın emir ekranında paper hesapla deneyin."
+    ],
+    "stepsEn": [
+      "Decide on the entry price.",
+      "Decide on the stop level where the idea fails.",
+      "Move the stop in the simulation below and see the result.",
+      "If it makes sense, try it with the paper account on the app's order screen."
+    ],
+    "mistakesTr": [
+      "Stop’u girişin hemen yanına koyup sürekli tetiklemek.",
+      "Stop’u zarardayken geri çekmek.",
+      "Stop koymadan ‘toparlar’ umuduyla beklemek."
+    ],
+    "mistakesEn": [
+      "Placing the stop right next to the entry and getting stopped out constantly.",
+      "Moving the stop back when the trade is at a loss.",
+      "Not using a stop and waiting in hope that it will ‘recover’."
+    ],
+    "glossaryTr": [
+      "Stop-loss: Zararı sınırlayan çıkış emri.",
+      "Kayma (slippage): Beklenen ile gerçekleşen fiyat farkı.",
+      "R: Bir işlemde riske edilen tutar."
+    ],
+    "glossaryEn": [
+      "Stop-loss: An exit order that limits the loss.",
+      "Slippage: The difference between the expected and the executed price.",
+      "R: The amount risked on a trade."
+    ],
+    "chartSymbol": "",
+    "interactive": "stoploss",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Stop-loss neden kullanılır?",
+        "promptEn": "Why is a stop-loss used?",
+        "optionsTr": [
+          "Kaybı önceden sınırlamak için",
+          "Kâr garantisi için",
+          "Komisyonu sıfırlamak için"
+        ],
+        "optionsEn": [
+          "To limit loss in advance",
+          "To guarantee profit",
+          "To zero the commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Amaç riski tanımlamaktır.",
+        "explanationEn": "The aim is to define the risk."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Stop seviyesi neye göre belirlenir?",
+        "promptEn": "What is the stop level based on?",
+        "optionsTr": [
+          "İşlem fikrinin bozulduğu fiyata göre",
+          "Rastgele yüzdeye göre",
+          "Arkadaş tavsiyesine göre"
+        ],
+        "optionsEn": [
+          "The price at which the trade idea fails",
+          "A random percentage",
+          "A friend's advice"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Önce senaryo, sonra büyüklük.",
+        "explanationEn": "Scenario first, then size."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Zarardayken stop’u geri çekmek ne yapar?",
+        "promptEn": "What does moving the stop back while at a loss do?",
+        "optionsTr": [
+          "Planı bozar ve kaybı büyütebilir",
+          "Riski azaltır",
+          "Etkisizdir"
+        ],
+        "optionsEn": [
+          "It breaks the plan and can enlarge the loss",
+          "It reduces risk",
+          "It has no effect"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Disiplin kaybıdır.",
+        "explanationEn": "It is a loss of discipline."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Kayma nedir?",
+        "promptEn": "What is slippage?",
+        "optionsTr": [
+          "Beklenen ile gerçekleşen fiyat farkı",
+          "Komisyon",
+          "Faiz"
+        ],
+        "optionsEn": [
+          "The difference between the expected and the executed price",
+          "Commission",
+          "Interest"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Hızlı piyasada fiyat sıçrayabilir.",
+        "explanationEn": "Price can jump in a fast market."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "position-size-calc",
+    "category": "risk",
+    "level": 2,
+    "order": 20,
+    "titleTr": "Pozisyon büyüklüğü hesabı",
+    "titleEn": "Position sizing",
+    "summaryTr": "Hesabın yüzde kaçını riske ettiğinize göre kaç lot alınır?",
+    "summaryEn": "How many units to buy, depending on what percentage of your account you risk.",
+    "bodyTr": [
+      "Pozisyon büyüklüğü, ‘kaç adet alayım’ sorusunun matematiksel cevabıdır. Önce hesabın yüzde kaçını riske edeceğinizi seçersiniz (örneğin %1–2), sonra stop mesafesine bölersiniz.",
+      "Formül: Adet = (Hesap × Risk %) ÷ (Giriş − Stop). Böylece stop tetiklense bile kaybınız planladığınız tutarla sınırlı kalır.",
+      "Bu yaklaşım, kazanç serisinde şişmeyi, kayıp serisinde ise hesabı korumayı sağlar. Hesabın %2’si kadar riskle art arda 5 kayıp, hesabın yaklaşık %10’unu götürür; yani hayatta kalırsınız."
+    ],
+    "bodyEn": [
+      "Position size is the mathematical answer to ‘how many units should I buy?’. First you choose what percentage of your account to risk (for example 1–2%), then you divide by the stop distance.",
+      "Formula: Units = (Account × Risk %) ÷ (Entry − Stop). This way, even if the stop is triggered, your loss stays limited to the amount you planned.",
+      "This approach prevents over-sizing during winning streaks and protects the account during losing streaks. Five losses in a row at 2% risk take away about 10% of the account; in other words, you survive."
+    ],
+    "exampleTr": "Örnek: Hesap 10.000, risk %2 = 200. Giriş 50, stop 48 → mesafe 2. Adet = 200 ÷ 2 = 100.",
+    "exampleEn": "Example: Account 10,000, risk 2% = 200. Entry 50, stop 48 → distance 2. Units = 200 ÷ 2 = 100.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "Hesabım 10.000, riskim %2: bir sembol için pozisyon büyüklüğünü birlikte hesaplayalım.",
+    "aiPromptEn": "My account is 10,000 and my risk is 2%: let's calculate the position size for a symbol together.",
+    "stepsTr": [
+      "Hesap büyüklüğünü ve risk yüzdesini yazın.",
+      "Giriş ve stop mesafesini hesaplayın.",
+      "Adet = Risk tutarı ÷ mesafe.",
+      "Aşağıdaki hesaplayıcıyla doğrulayın."
+    ],
+    "stepsEn": [
+      "Write down your account size and risk percentage.",
+      "Calculate the distance between entry and stop.",
+      "Units = risk amount ÷ distance.",
+      "Verify with the calculator below."
+    ],
+    "mistakesTr": [
+      "Sabit adetle işlem yapmak.",
+      "Riski kayıptan sonra artırmak.",
+      "Komisyon ve kaymayı hesaba katmamak."
+    ],
+    "mistakesEn": [
+      "Trading a fixed number of units.",
+      "Increasing risk after a loss.",
+      "Not accounting for commission and slippage."
+    ],
+    "glossaryTr": [
+      "Risk %: İşlemde kaybetmeyi göze aldığınız hesap oranı.",
+      "Mesafe: Giriş ile stop arasındaki fark.",
+      "Lot/Adet: Alınan birim sayısı."
+    ],
+    "glossaryEn": [
+      "Risk %: The share of your account you are willing to lose on a trade.",
+      "Distance: The difference between entry and stop.",
+      "Lot/Units: The number of units bought."
+    ],
+    "chartSymbol": "",
+    "interactive": "position",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Pozisyon büyüklüğü formülü hangisidir?",
+        "promptEn": "Which is the position size formula?",
+        "optionsTr": [
+          "(Hesap × Risk %) ÷ (Giriş − Stop)",
+          "Hesap ÷ Giriş",
+          "Risk % × Stop"
+        ],
+        "optionsEn": [
+          "(Account × Risk %) ÷ (Entry − Stop)",
+          "Account ÷ Entry",
+          "Risk % × Stop"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Risk tutarını mesafeye böleriz.",
+        "explanationEn": "We divide the risk amount by the distance."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Hesap 5.000, risk %1, mesafe 1 ise adet kaçtır?",
+        "promptEn": "If the account is 5,000, risk 1% and distance 1, how many units?",
+        "optionsTr": [
+          "50",
+          "500",
+          "5"
+        ],
+        "optionsEn": [
+          "50",
+          "500",
+          "5"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "50 ÷ 1 = 50.",
+        "explanationEn": "50 ÷ 1 = 50."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Neden sabit risk yüzdesi kullanılır?",
+        "promptEn": "Why use a fixed risk percentage?",
+        "optionsTr": [
+          "Kayıp serisinde hesabı korumak için",
+          "Kazancı garantilemek için",
+          "Vergiyi azaltmak için"
+        ],
+        "optionsEn": [
+          "To protect the account during losing streaks",
+          "To guarantee profit",
+          "To reduce tax"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Hayatta kalmak öncelik.",
+        "explanationEn": "Survival comes first."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Stop mesafesi artarsa adet ne olur?",
+        "promptEn": "What happens to the units if the stop distance increases?",
+        "optionsTr": [
+          "Azalır",
+          "Artar",
+          "Değişmez"
+        ],
+        "optionsEn": [
+          "They decrease",
+          "They increase",
+          "They stay the same"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Aynı riskte mesafe büyüdükçe adet düşer.",
+        "explanationEn": "With the same risk, units fall as the distance grows."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "risk-reward",
+    "category": "risk",
+    "level": 2,
+    "order": 21,
+    "titleTr": "Risk/ödül oranı",
+    "titleEn": "Risk/reward ratio",
+    "summaryTr": "Kazanma oranı ile risk/ödül birlikte değerlendirilir.",
+    "summaryEn": "Win rate and risk/reward are evaluated together.",
+    "bodyTr": [
+      "Risk/ödül oranı, potansiyel kazancın potansiyel kayba oranıdır. 1:2 demek, 1 birim riske karşılık 2 birim hedef demektir.",
+      "Tek başına yeterli değildir; kazanma oranıyla birlikte düşünülür. 1:2 oranında işlemlerin yalnızca üçte birini kazanan biri başa baş olur. Oran yükseldikçe daha düşük isabet oranı yeterli olabilir.",
+      "Hedefi gerçekçi seviyelere (direnç gibi) koymak gerekir; sırf oran güzel görünsün diye uzak hedef koymak kazanma ihtimalini düşürür."
+    ],
+    "bodyEn": [
+      "The risk/reward ratio is the ratio of potential gain to potential loss. 1:2 means a target of 2 units for every 1 unit risked.",
+      "It is not enough on its own; it is considered together with the win rate. Someone who wins only a third of their trades at 1:2 breaks even. The higher the ratio, the lower the hit rate that can be enough.",
+      "The target should be placed at realistic levels (such as a resistance); putting it far away just to make the ratio look nice lowers the chance of winning."
+    ],
+    "exampleTr": "Örnek: Giriş 100, stop 95 (risk 5), hedef 110 (ödül 10) → oran 1:2. %40 isabetle 10 işlemde 4×10 − 6×5 = +10 net beklenir.",
+    "exampleEn": "Example: Entry 100, stop 95 (risk 5), target 110 (reward 10) → ratio 1:2. With a 40% hit rate, over 10 trades you expect 4×10 − 6×5 = +10 net.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Stop ve hedef mesafesini yazın.",
+      "Ödül ÷ risk ile oranı bulun.",
+      "Kendi isabet oranınızla beklenen değeri hesaplayın.",
+      "Oran 1:1,5’in altındaysa işlemi yeniden değerlendirin."
+    ],
+    "stepsEn": [
+      "Write down the stop and target distances.",
+      "Find the ratio with reward ÷ risk.",
+      "Calculate the expected value with your own hit rate.",
+      "If the ratio is below 1:1.5, reconsider the trade."
+    ],
+    "mistakesTr": [
+      "Sadece orana bakıp hedefin gerçekçiliğini sorgulamamak.",
+      "Kâr cepteyken hedefi sürekli uzatmak.",
+      "Kazanma oranını yok saymak."
+    ],
+    "mistakesEn": [
+      "Looking only at the ratio and not questioning how realistic the target is.",
+      "Constantly extending the target while in profit.",
+      "Ignoring the win rate."
+    ],
+    "glossaryTr": [
+      "R/R: Ödül ile risk oranı.",
+      "İsabet oranı: Kazanan işlem yüzdesi.",
+      "Beklenen değer: Ortalama işlem başına sonuç."
+    ],
+    "glossaryEn": [
+      "R/R: The ratio of reward to risk.",
+      "Hit rate: The percentage of winning trades.",
+      "Expected value: The average result per trade."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "1:3 risk/ödül ne demektir?",
+        "promptEn": "What does 1:3 risk/reward mean?",
+        "optionsTr": [
+          "1 birim risk, 3 birim hedef",
+          "3 birim risk, 1 birim hedef",
+          "Üç işlem"
+        ],
+        "optionsEn": [
+          "1 unit of risk, 3 units of target",
+          "3 units of risk, 1 unit of target",
+          "Three trades"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Ödül riskin üç katıdır.",
+        "explanationEn": "The reward is three times the risk."
+      },
+      {
+        "id": "q2",
+        "promptTr": "1:2 oranla işlemlerin %34’ünü kazanan biri ne olur?",
+        "promptEn": "What happens to someone who wins 34% of trades at a 1:2 ratio?",
+        "optionsTr": [
+          "Yaklaşık başa baş",
+          "Kesin zarar",
+          "Kesin kâr"
+        ],
+        "optionsEn": [
+          "Roughly break-even",
+          "A sure loss",
+          "A sure profit"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "0,34×2 ≈ 0,68; 0,66×1 ≈ 0,66 → yaklaşık başa baş.",
+        "explanationEn": "0.34×2 ≈ 0.68; 0.66×1 ≈ 0.66 → roughly break-even."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Hedefi çok uzak koymanın riski nedir?",
+        "promptEn": "What is the risk of setting the target too far away?",
+        "optionsTr": [
+          "Kazanma ihtimali düşer",
+          "Komisyon artar",
+          "Stop kalkar"
+        ],
+        "optionsEn": [
+          "The chance of winning falls",
+          "Commission rises",
+          "The stop is removed"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Gerçekçi olmayan hedef isabeti düşürür.",
+        "explanationEn": "An unrealistic target lowers the hit rate."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Beklenen değer neyi ifade eder?",
+        "promptEn": "What does expected value express?",
+        "optionsTr": [
+          "Ortalama işlem başına sonuç",
+          "Maksimum kâr",
+          "Komisyon"
+        ],
+        "optionsEn": [
+          "The average result per trade",
+          "The maximum profit",
+          "Commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "İsabet ve R/R birleşimi.",
+        "explanationEn": "It combines hit rate and R/R."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "drawdown-recovery",
+    "category": "risk",
+    "level": 2,
+    "order": 22,
+    "titleTr": "Düşüş (drawdown) ve toparlanma",
+    "titleEn": "Drawdown and recovery",
+    "summaryTr": "Kayıp büyüdükçe geri dönmek neden daha zorlaşır?",
+    "summaryEn": "Why does getting back become harder as the loss grows?",
+    "bodyTr": [
+      "Drawdown, hesabın zirvesinden düşüş yüzdesidir. Kayıplar simetrik değildir: %10 kayıp %11,1 kazançla, %50 kayıp ise %100 kazançla telafi edilir.",
+      "Bu yüzden risk yönetiminin amacı büyük kayıpları önlemektir. Küçük ve kontrollü kayıplar toparlanması kolay seviyede kalır.",
+      "Kendinize bir ‘günlük/haftalık kayıp limiti’ koyun; limite ulaşıldığında işlemi bırakmak duygusal kararları azaltır."
+    ],
+    "bodyEn": [
+      "Drawdown is the percentage decline from the account's peak. Losses are not symmetric: a 10% loss is recovered with an 11.1% gain, while a 50% loss needs a 100% gain.",
+      "That is why the aim of risk management is to prevent large losses. Small, controlled losses stay at a level that is easy to recover from.",
+      "Set yourself a ‘daily/weekly loss limit’; stopping trading when the limit is reached reduces emotional decisions."
+    ],
+    "exampleTr": "Örnek: 10.000’lik hesap %20 düşüp 8.000 oldu. Başa dönmek için 2.000 ÷ 8.000 = %25 kazanç gerekir.",
+    "exampleEn": "Example: A 10,000 account fell 20% to 8,000. To get back to the start you need 2,000 ÷ 8,000 = a 25% gain.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Hesabın zirvesini kaydedin.",
+      "Mevcut düşüş yüzdesini hesaplayın.",
+      "Telafi için gereken kazancı (1 ÷ (1 − d) − 1) hesaplayın.",
+      "Kayıp limitinizi önceden yazın."
+    ],
+    "stepsEn": [
+      "Record the peak of the account.",
+      "Calculate the current drawdown percentage.",
+      "Calculate the gain needed to recover (1 ÷ (1 − d) − 1).",
+      "Write down your loss limit in advance."
+    ],
+    "mistakesTr": [
+      "Kaybı hızlı telafi için riski artırmak.",
+      "Limit koymamak.",
+      "Küçük kayıpları önemsememek."
+    ],
+    "mistakesEn": [
+      "Increasing risk to recover a loss quickly.",
+      "Not setting a limit.",
+      "Not taking small losses seriously."
+    ],
+    "glossaryTr": [
+      "Drawdown: Zirveden düşüş.",
+      "Telafi: Kaybı kapatmak için gereken getiri.",
+      "Limit: Önceden belirlenen azami kayıp."
+    ],
+    "glossaryEn": [
+      "Drawdown: The decline from the peak.",
+      "Recovery: The return needed to close the loss.",
+      "Limit: A maximum loss set in advance."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "%50 kayıp için başa dönmek gereken kazanç nedir?",
+        "promptEn": "What gain is needed to recover from a 50% loss?",
+        "optionsTr": [
+          "%100",
+          "%50",
+          "%25"
+        ],
+        "optionsEn": [
+          "100%",
+          "50%",
+          "25%"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yarıya inen hesap iki katına çıkmalıdır.",
+        "explanationEn": "An account that has halved must double."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Drawdown nedir?",
+        "promptEn": "What is drawdown?",
+        "optionsTr": [
+          "Zirveden düşüş yüzdesi",
+          "Günlük kâr",
+          "Komisyon"
+        ],
+        "optionsEn": [
+          "The percentage decline from the peak",
+          "Daily profit",
+          "Commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Zirve-çukur farkıdır.",
+        "explanationEn": "It is the peak-to-trough difference."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Kayıp limiti neden faydalıdır?",
+        "promptEn": "Why is a loss limit useful?",
+        "optionsTr": [
+          "Duygusal kararları azaltır",
+          "Kazancı artırır",
+          "Vergiyi düşürür"
+        ],
+        "optionsEn": [
+          "It reduces emotional decisions",
+          "It increases profit",
+          "It lowers tax"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Önceden koyulan kural disiplin sağlar.",
+        "explanationEn": "A rule set in advance brings discipline."
+      },
+      {
+        "id": "q4",
+        "promptTr": "%20 düşüşü telafi eden kazanç?",
+        "promptEn": "What gain recovers a 20% decline?",
+        "optionsTr": [
+          "%25",
+          "%20",
+          "%30"
+        ],
+        "optionsEn": [
+          "25%",
+          "20%",
+          "30%"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "1/0,8 − 1 = %25.",
+        "explanationEn": "1/0.8 − 1 = 25%."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "inflation-interest",
+    "category": "basics",
+    "level": 1,
+    "order": 23,
+    "titleTr": "Enflasyon, faiz ve piyasalar",
+    "titleEn": "Inflation, interest and markets",
+    "summaryTr": "Makro göstergeler fiyatları nasıl etkiler?",
+    "summaryEn": "How do macro indicators affect prices?",
+    "bodyTr": [
+      "Enflasyon, fiyatlar genel düzeyindeki artıştır. Faiz ise paranın fiyatıdır. Merkez bankaları enflasyonu kontrol etmek için faizi değiştirir.",
+      "Faiz arttığında borçlanma pahalanır, tasarruf cazip hale gelir; bu çoğu zaman hisse ve kripto gibi riskli varlıklar üzerinde baskı yaratabilir. Faiz düştüğünde tersi eğilim görülebilir ama ilişki her zaman birebir değildir.",
+      "Haber akışını yorumlarken beklentiyi bilmek önemlidir: piyasa fiyatı çoğu zaman açıklanan verinin kendisine değil, beklentiden sapmasına tepki verir."
+    ],
+    "bodyEn": [
+      "Inflation is the rise in the general price level. Interest is the price of money. Central banks change interest rates to control inflation.",
+      "When rates rise, borrowing becomes more expensive and saving becomes attractive; this can often put pressure on risk assets such as stocks and crypto. When rates fall, the opposite tendency may appear, but the relationship is not always one-to-one.",
+      "When interpreting the news flow, it is important to know the expectation: the market price often reacts not to the released figure itself but to its deviation from expectations."
+    ],
+    "exampleTr": "Örnek: Enflasyon beklentisi %3 iken veri %4 gelirse, faizlerin daha uzun süre yüksek kalacağı beklentisiyle piyasa sert tepki verebilir.",
+    "exampleEn": "Example: If inflation is expected at 3% and the data comes in at 4%, the market may react sharply on the expectation that rates will stay high for longer.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Önemli veri takvimini (enflasyon, faiz kararı) takip edin.",
+      "Beklenti ve açıklanan veriyi karşılaştırın.",
+      "Varlığınızın faize duyarlılığını düşünün.",
+      "Haber saatlerinde pozisyon büyüklüğünü azaltmayı değerlendirin."
+    ],
+    "stepsEn": [
+      "Follow the calendar of important data (inflation, rate decisions).",
+      "Compare the expectation with the released figure.",
+      "Think about how sensitive your asset is to interest rates.",
+      "Consider reducing position size around news times."
+    ],
+    "mistakesTr": [
+      "Her habere anında tepki vermek.",
+      "Beklentiyi bilmeden yorum yapmak.",
+      "Tek bir göstergeyle karar vermek."
+    ],
+    "mistakesEn": [
+      "Reacting instantly to every piece of news.",
+      "Commenting without knowing the expectation.",
+      "Deciding on a single indicator."
+    ],
+    "glossaryTr": [
+      "Enflasyon: Genel fiyat artışı.",
+      "Politika faizi: Merkez bankasının belirlediği temel faiz.",
+      "Beklenti: Piyasanın öngördüğü veri."
+    ],
+    "glossaryEn": [
+      "Inflation: The general rise in prices.",
+      "Policy rate: The base interest rate set by the central bank.",
+      "Expectation: The figure the market anticipates."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Enflasyon nedir?",
+        "promptEn": "What is inflation?",
+        "optionsTr": [
+          "Genel fiyat düzeyindeki artış",
+          "Faiz oranı",
+          "Hisse getirisi"
+        ],
+        "optionsEn": [
+          "A rise in the general price level",
+          "The interest rate",
+          "Stock return"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Fiyatların genel artışıdır.",
+        "explanationEn": "It is the general increase in prices."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Merkez bankaları enflasyonla savaşırken genelde neyi kullanır?",
+        "promptEn": "What do central banks generally use to fight inflation?",
+        "optionsTr": [
+          "Faiz",
+          "Vergi",
+          "Komisyon"
+        ],
+        "optionsEn": [
+          "Interest rates",
+          "Taxes",
+          "Commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Politika faizi ana araçtır.",
+        "explanationEn": "The policy rate is the main tool."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Piyasalar veriye nasıl tepki verir?",
+        "promptEn": "How do markets react to data?",
+        "optionsTr": [
+          "Beklentiden sapmaya",
+          "Sadece rakama",
+          "Hiç tepki vermez"
+        ],
+        "optionsEn": [
+          "To the deviation from expectations",
+          "Only to the number",
+          "They don't react"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Beklentiler fiyatlanmıştır.",
+        "explanationEn": "Expectations are already priced in."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Faiz artışı riskli varlıklara genelde ne yapar?",
+        "promptEn": "What does a rate hike generally do to risk assets?",
+        "optionsTr": [
+          "Baskı oluşturabilir",
+          "Kesin yükseltir",
+          "Etkisizdir"
+        ],
+        "optionsEn": [
+          "It can put pressure on them",
+          "It surely lifts them",
+          "It has no effect"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Çoğu zaman baskı yaratır ama kesin değildir.",
+        "explanationEn": "It often creates pressure but it is not certain."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "asset-classes",
+    "category": "basics",
+    "level": 1,
+    "order": 24,
+    "titleTr": "Varlık sınıfları",
+    "titleEn": "Asset classes",
+    "summaryTr": "Hisse, tahvil, döviz, emtia, kripto: farkları ve riskleri.",
+    "summaryEn": "Stocks, bonds, currencies, commodities, crypto: differences and risks.",
+    "bodyTr": [
+      "Hisse senedi şirket ortaklığıdır; getirisi büyüme ve kâr paylarına bağlıdır. Tahvil bir borçlanma aracıdır; düzenli faiz öder. Döviz, bir paranın diğerine kuru; emtia altın, petrol gibi ürünlerdir.",
+      "Kripto varlıklar merkezi bir otoriteye bağlı olmayan dijital varlıklardır; 7/24 işlem görür ve oynaklığı yüksektir. Her sınıfın likiditesi, oynaklığı ve işlem saatleri farklıdır.",
+      "Bu uygulamada simülasyon (paper) ortamında farklı sınıfları risksiz deneyebilirsiniz; ancak gerçek piyasada risk gerçektir."
+    ],
+    "bodyEn": [
+      "A stock is ownership in a company; its return depends on growth and dividends. A bond is a debt instrument; it pays regular interest. Currency is the exchange rate of one money against another; commodities are products such as gold and oil.",
+      "Crypto assets are digital assets not tied to a central authority; they trade 24/7 and are highly volatile. Each class has different liquidity, volatility and trading hours.",
+      "In this app you can try different classes risk-free in the simulation (paper) environment; however, in the real market the risk is real."
+    ],
+    "exampleTr": "Örnek: Bir hissenin günlük %2 oynaması olağan olabilirken, devlet tahvilinde aynı hareket çok büyük bir olaydır.",
+    "exampleEn": "Example: A 2% daily move can be normal for a stock, while the same move in a government bond is a very big event.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Her sınıfın işlem saatlerini öğrenin.",
+      "Oynaklığı (günlük ortalama hareket) kıyaslayın.",
+      "Kendi risk iştahınıza uygun sınıfı seçin.",
+      "Paper hesapta küçük pozisyonlarla deneyin."
+    ],
+    "stepsEn": [
+      "Learn the trading hours of each class.",
+      "Compare volatility (average daily move).",
+      "Choose the class that suits your own risk appetite.",
+      "Try with small positions in the paper account."
+    ],
+    "mistakesTr": [
+      "Tüm sermayeyi tek sınıfa yatırmak.",
+      "Oynaklığı yok saymak.",
+      "Sınıfın işlem saatlerini bilmemek."
+    ],
+    "mistakesEn": [
+      "Putting all your capital into one class.",
+      "Ignoring volatility.",
+      "Not knowing the trading hours of the class."
+    ],
+    "glossaryTr": [
+      "Hisse: Şirket ortaklık payı.",
+      "Tahvil: Borç senedi.",
+      "Emtia: Ham madde ürünü."
+    ],
+    "glossaryEn": [
+      "Stock: A share of ownership in a company.",
+      "Bond: A debt security.",
+      "Commodity: A raw-material product."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Tahvil nedir?",
+        "promptEn": "What is a bond?",
+        "optionsTr": [
+          "Bir borçlanma aracı",
+          "Şirket ortaklığı",
+          "Kripto türü"
+        ],
+        "optionsEn": [
+          "A debt instrument",
+          "Ownership in a company",
+          "A type of crypto"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Tahvil borç senedidir.",
+        "explanationEn": "A bond is a debt security."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Hangi varlık genelde 7/24 işlem görür?",
+        "promptEn": "Which asset generally trades 24/7?",
+        "optionsTr": [
+          "Kripto",
+          "BIST hissesi",
+          "Tahvil"
+        ],
+        "optionsEn": [
+          "Crypto",
+          "A BIST stock",
+          "A bond"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kripto piyasaları kesintisiz çalışır.",
+        "explanationEn": "Crypto markets run without interruption."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Oynaklık nedir?",
+        "promptEn": "What is volatility?",
+        "optionsTr": [
+          "Fiyatın dalgalanma şiddeti",
+          "Komisyon",
+          "Hacim"
+        ],
+        "optionsEn": [
+          "How strongly price fluctuates",
+          "Commission",
+          "Volume"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Fiyat değişiminin büyüklüğüdür.",
+        "explanationEn": "It is the size of price changes."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Paper hesabın amacı nedir?",
+        "promptEn": "What is the purpose of a paper account?",
+        "optionsTr": [
+          "Gerçek para riskleri olmadan pratik",
+          "Gerçek kâr",
+          "Vergi"
+        ],
+        "optionsEn": [
+          "Practice without real-money risk",
+          "Real profit",
+          "Tax"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Simülasyon öğrenmek içindir.",
+        "explanationEn": "A simulation is for learning."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "stop-limit-orders",
+    "category": "orders",
+    "level": 2,
+    "order": 25,
+    "titleTr": "Stop-limit ve stop-market",
+    "titleEn": "Stop-limit vs stop-market",
+    "summaryTr": "Tetik fiyatı geldiğinde hangi emir devreye girer?",
+    "summaryEn": "Which order becomes active when the trigger price is reached?",
+    "bodyTr": [
+      "Stop-market emirde tetik fiyatına gelindiğinde piyasa emri gönderilir; işlem hemen gerçekleşir ama fiyat garanti değildir. Stop-limit emirde tetikte limit emir gönderilir; fiyat kontrolü sizdedir ama emir hiç dolmayabilir.",
+      "Hızlı düşüşte stop-limit’in limit fiyatı atlanabilir ve pozisyon açık kalabilir. Bu yüzden zarar durdurmada çoğu kişi çıkışın garantisi için stop-market’i tercih eder.",
+      "İki emir arasında seçim, ‘çıkış garantisi mi, fiyat garantisi mi?’ sorusudur."
+    ],
+    "bodyEn": [
+      "With a stop-market order, a market order is sent when the trigger price is reached; the trade happens immediately but the price is not guaranteed. With a stop-limit order, a limit order is sent at the trigger; you control the price but the order may never be filled.",
+      "In a fast drop, the limit price of a stop-limit can be skipped and the position can stay open. That is why, for stop-losses, most people prefer stop-market to guarantee the exit.",
+      "Choosing between the two orders is the question ‘an exit guarantee or a price guarantee?’."
+    ],
+    "exampleTr": "Örnek: Tetik 95, limit 94,5. Fiyat 95’ten 93’e hızla düşerse limit emir 94,5 üzerinde dolamayabilir; stop-market ise 93 civarında dolardı.",
+    "exampleEn": "Example: Trigger 95, limit 94.5. If price falls quickly from 95 to 93, the limit order may not fill above 94.5, whereas a stop-market would have filled around 93.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Önce amacınızı belirleyin: çıkış mı, fiyat mı?",
+      "Tetik ve (gerekirse) limit fiyatı girin.",
+      "Likiditeyi kontrol edin.",
+      "Paper hesapta iki türü de deneyin."
+    ],
+    "stepsEn": [
+      "First decide your goal: the exit or the price?",
+      "Enter the trigger and (if needed) the limit price.",
+      "Check liquidity.",
+      "Try both types in the paper account."
+    ],
+    "mistakesTr": [
+      "Stop-limit’i garanti çıkış sanmak.",
+      "Limiti tetikten çok uzağa koymak.",
+      "Düşük likiditede stop-market kullanmak."
+    ],
+    "mistakesEn": [
+      "Treating a stop-limit as a guaranteed exit.",
+      "Placing the limit too far from the trigger.",
+      "Using stop-market in low liquidity."
+    ],
+    "glossaryTr": [
+      "Tetik fiyatı: Emri aktif eden fiyat.",
+      "Limit emir: Belirli fiyattan veya daha iyisinden dolan emir.",
+      "Piyasa emri: Mevcut fiyattan hemen dolan emir."
+    ],
+    "glossaryEn": [
+      "Trigger price: The price that activates the order.",
+      "Limit order: An order filled at a specific price or better.",
+      "Market order: An order filled immediately at the current price."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Stop-market ne garanti eder?",
+        "promptEn": "What does stop-market guarantee?",
+        "optionsTr": [
+          "Çıkışı, fiyatı değil",
+          "Fiyatı, çıkışı değil",
+          "Hiçbirini"
+        ],
+        "optionsEn": [
+          "The exit, not the price",
+          "The price, not the exit",
+          "Neither"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Piyasa emri hemen dolar.",
+        "explanationEn": "A market order fills immediately."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Stop-limit’in riski nedir?",
+        "promptEn": "What is the risk of stop-limit?",
+        "optionsTr": [
+          "Hiç dolmayabilir",
+          "Komisyon yoktur",
+          "Tetik çalışmaz"
+        ],
+        "optionsEn": [
+          "It may never fill",
+          "There is no commission",
+          "The trigger doesn't work"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Limit fiyatı atlanabilir.",
+        "explanationEn": "The limit price can be skipped."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Hızlı düşüşte hangisi çıkışı daha olası kılar?",
+        "promptEn": "In a fast drop, which makes the exit more likely?",
+        "optionsTr": [
+          "Stop-market",
+          "Stop-limit",
+          "Hiçbiri"
+        ],
+        "optionsEn": [
+          "Stop-market",
+          "Stop-limit",
+          "Neither"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Piyasa emri dolacaktır.",
+        "explanationEn": "A market order will fill."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Tetik fiyatı nedir?",
+        "promptEn": "What is the trigger price?",
+        "optionsTr": [
+          "Emri aktif eden fiyat",
+          "Alış fiyatı",
+          "Komisyon"
+        ],
+        "optionsEn": [
+          "The price that activates the order",
+          "The bid price",
+          "Commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Emir bu fiyatta devreye girer.",
+        "explanationEn": "The order becomes active at this price."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "trading-journal",
+    "category": "psychology",
+    "level": 2,
+    "order": 26,
+    "titleTr": "İşlem günlüğü alışkanlığı",
+    "titleEn": "The trading journal habit",
+    "summaryTr": "Hatalarınızdan sistematik öğrenmenin en ucuz yolu.",
+    "summaryEn": "The cheapest way to learn systematically from your mistakes.",
+    "bodyTr": [
+      "İşlem günlüğü, her işlem için giriş nedenini, planı, sonucu ve duygu durumunuzu kaydetmenizdir. Zamanla hangi hataları tekrarladığınızı görürsünüz.",
+      "Sadece kâr/zarar değil, ‘plana uydum mu?’ sorusunu kaydedin. Kârlı ama plana aykırı bir işlem kötü işlemdir; zararlı ama planlı işlem iyi olabilir.",
+      "Haftada bir günlüğü gözden geçirip tek bir iyileştirme seçin. Küçük ve sürekli iyileştirme büyük değişimden daha kalıcıdır."
+    ],
+    "bodyEn": [
+      "A trading journal means recording, for every trade, your reason for entry, the plan, the result and your emotional state. Over time you see which mistakes you keep repeating.",
+      "Record not only profit/loss but also ‘did I follow the plan?’. A profitable trade that broke the plan is a bad trade; a losing trade that followed the plan can be a good one.",
+      "Review the journal once a week and pick a single improvement. Small, continuous improvement lasts longer than a big change."
+    ],
+    "exampleTr": "Örnek: Son 20 işleminizin 8’inde stop’u geri çektiğinizi fark ederseniz, sorunun strateji değil disiplin olduğunu görürsünüz.",
+    "exampleEn": "Example: If you notice that you moved the stop back in 8 of your last 20 trades, you see that the problem is discipline, not strategy.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Her işlemden önce gerekçeyi yazın.",
+      "İşlem sonrası sonucu ve plana uyumu not edin.",
+      "Duygu durumunu (sakin, aceleci, korkulu) ekleyin.",
+      "Haftalık gözden geçirmede tek bir kural belirleyin."
+    ],
+    "stepsEn": [
+      "Write down your reasoning before every trade.",
+      "After the trade, note the result and how well you followed the plan.",
+      "Add your emotional state (calm, hasty, fearful).",
+      "In the weekly review, set a single rule."
+    ],
+    "mistakesTr": [
+      "Sadece kazançları kaydetmek.",
+      "Günlüğü tutup hiç incelememek.",
+      "Duyguları yazmamak."
+    ],
+    "mistakesEn": [
+      "Recording only the wins.",
+      "Keeping a journal but never reviewing it.",
+      "Not writing down emotions."
+    ],
+    "glossaryTr": [
+      "Günlük: İşlem kayıt defteri.",
+      "Plana uyum: İşlemin başlangıçtaki kurallara uygunluğu.",
+      "Gözden geçirme: Periyodik analiz."
+    ],
+    "glossaryEn": [
+      "Journal: A record book of trades.",
+      "Plan adherence: How well a trade matched the original rules.",
+      "Review: A periodic analysis."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "İşlem günlüğünün amacı nedir?",
+        "promptEn": "What is the purpose of a trading journal?",
+        "optionsTr": [
+          "Tekrarlanan hataları görmek",
+          "Vergi hesabı",
+          "Kazancı garantilemek"
+        ],
+        "optionsEn": [
+          "To see repeated mistakes",
+          "Tax calculation",
+          "To guarantee profit"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Sistematik öğrenme sağlar.",
+        "explanationEn": "It enables systematic learning."
+      },
+      {
+        "id": "q2",
+        "promptTr": "İyi işlem tanımı hangisidir?",
+        "promptEn": "Which is the definition of a good trade?",
+        "optionsTr": [
+          "Plana uygun işlem",
+          "Kârlı işlem",
+          "Hızlı işlem"
+        ],
+        "optionsEn": [
+          "A trade that followed the plan",
+          "A profitable trade",
+          "A fast trade"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Sonuç şansa bağlı olabilir; plan sizin kontrolünüzdedir.",
+        "explanationEn": "The result can depend on luck; the plan is in your control."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Haftalık gözden geçirmede ne yapılır?",
+        "promptEn": "What is done in the weekly review?",
+        "optionsTr": [
+          "Tek bir iyileştirme seçilir",
+          "Tüm strateji değişir",
+          "Günlük silinir"
+        ],
+        "optionsEn": [
+          "A single improvement is chosen",
+          "The whole strategy is changed",
+          "The journal is deleted"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Küçük adımlar kalıcıdır.",
+        "explanationEn": "Small steps last."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Duygu durumunu kaydetmek neden önemli?",
+        "promptEn": "Why is recording your emotional state important?",
+        "optionsTr": [
+          "Davranış kalıplarını gösterir",
+          "Önemsizdir",
+          "Komisyon azaltır"
+        ],
+        "optionsEn": [
+          "It reveals behaviour patterns",
+          "It is unimportant",
+          "It reduces commission"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Duygular kararları etkiler.",
+        "explanationEn": "Emotions affect decisions."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "data-rest-basics",
+    "category": "data",
+    "level": 1,
+    "order": 27,
+    "titleTr": "REST API ile veri nasıl gelir?",
+    "titleEn": "How data arrives via REST",
+    "summaryTr": "İstek-yanıt modeli, uç noktalar ve JSON.",
+    "summaryEn": "The request-response model, endpoints and JSON.",
+    "bodyTr": [
+      "REST API, istemcinin bir adrese (uç nokta) HTTP isteği gönderip JSON yanıt aldığı modeldir. Örneğin bir sembolün güncel fiyatı için /ticker/{sembol} gibi bir uç nokta çağrılır.",
+      "Yanıt durum kodu başarıyı gösterir: 200 başarılı, 401 kimlik doğrulama gerekli, 404 bulunamadı, 429 çok fazla istek. İyi bir istemci hataları kullanıcıya anlaşılır şekilde bildirir ve yeniden dener.",
+      "REST anlık akış için verimli değildir; her güncellemede yeni istek gerekir. Sık değişen fiyat için WebSocket gibi bir akış kanalı tercih edilir. Tarihsel veri ve hesap bilgisi ise REST ile çekilir."
+    ],
+    "bodyEn": [
+      "A REST API is a model in which the client sends an HTTP request to an address (endpoint) and receives a JSON response. For example, to get a symbol's current price, an endpoint such as /ticker/{symbol} is called.",
+      "The response status code shows success: 200 is successful, 401 authentication required, 404 not found, 429 too many requests. A good client reports errors to the user in an understandable way and retries.",
+      "REST is not efficient for live streams; every update needs a new request. For frequently changing prices, a streaming channel such as WebSocket is preferred. Historical data and account information, on the other hand, are fetched with REST."
+    ],
+    "exampleTr": "Örnek: GET /api/v1/ticker/BTCUSDT → {\"symbol\":\"BTCUSDT\",\"price\":\"...\"} biçiminde bir yanıt döner; fiyat metin olarak gelir ki ondalık hassasiyet kaybolmasın.",
+    "exampleEn": "Example: GET /api/v1/ticker/BTCUSDT → returns a response like {\"symbol\":\"BTCUSDT\",\"price\":\"...\"}; the price comes as text so that decimal precision is not lost.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Uç noktayı ve yöntemi (GET/POST) belirleyin.",
+      "Kimlik doğrulama başlığını ekleyin.",
+      "Durum kodunu kontrol edin.",
+      "JSON’u modele çevirin ve hataları ele alın."
+    ],
+    "stepsEn": [
+      "Decide on the endpoint and the method (GET/POST).",
+      "Add the authentication header.",
+      "Check the status code.",
+      "Convert the JSON to a model and handle errors."
+    ],
+    "mistakesTr": [
+      "Durum kodunu kontrol etmeden yanıtı okumak.",
+      "Çok sık istek atıp sınıra takılmak.",
+      "Fiyatı float ile tutup yuvarlama hatası yaşamak."
+    ],
+    "mistakesEn": [
+      "Reading the response without checking the status code.",
+      "Sending requests too often and hitting the limit.",
+      "Storing the price as a float and getting rounding errors."
+    ],
+    "glossaryTr": [
+      "Uç nokta (endpoint): API’nin erişim adresi.",
+      "JSON: Veri alışverişi için metin biçimi.",
+      "Rate limit: Birim sürede izin verilen istek sayısı."
+    ],
+    "glossaryEn": [
+      "Endpoint: The access address of the API.",
+      "JSON: A text format for exchanging data.",
+      "Rate limit: The number of requests allowed per unit of time."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "REST’te veri nasıl alınır?",
+        "promptEn": "How is data obtained in REST?",
+        "optionsTr": [
+          "HTTP isteği ile",
+          "Sürekli açık soketle",
+          "Dosya kopyalayarak"
+        ],
+        "optionsEn": [
+          "With an HTTP request",
+          "With a constantly open socket",
+          "By copying files"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "İstek-yanıt modelidir.",
+        "explanationEn": "It is a request-response model."
+      },
+      {
+        "id": "q2",
+        "promptTr": "429 durum kodu ne anlama gelir?",
+        "promptEn": "What does status code 429 mean?",
+        "optionsTr": [
+          "Çok fazla istek",
+          "Bulunamadı",
+          "Başarılı"
+        ],
+        "optionsEn": [
+          "Too many requests",
+          "Not found",
+          "Successful"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Rate limit aşıldı.",
+        "explanationEn": "The rate limit was exceeded."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Fiyat neden metin olarak taşınabilir?",
+        "promptEn": "Why can a price be carried as text?",
+        "optionsTr": [
+          "Ondalık hassasiyet kaybolmasın diye",
+          "Daha hızlı olduğu için",
+          "Rastgele"
+        ],
+        "optionsEn": [
+          "So that decimal precision is not lost",
+          "Because it is faster",
+          "Randomly"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Float yuvarlama hatası yapar.",
+        "explanationEn": "Floats cause rounding errors."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Anlık fiyat için daha uygun kanal?",
+        "promptEn": "Which channel is better suited for live prices?",
+        "optionsTr": [
+          "WebSocket",
+          "Yalnızca REST",
+          "E-posta"
+        ],
+        "optionsEn": [
+          "WebSocket",
+          "REST only",
+          "Email"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Sürekli güncelleme için akış gerekir.",
+        "explanationEn": "Continuous updates need a stream."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "data-websocket",
+    "category": "data",
+    "level": 2,
+    "order": 28,
+    "titleTr": "WebSocket ve canlı akış",
+    "titleEn": "WebSocket and live streams",
+    "summaryTr": "Sürekli açık bağlantı ile anlık fiyat güncellemeleri.",
+    "summaryEn": "Live price updates over a permanently open connection.",
+    "bodyTr": [
+      "WebSocket, istemci ile sunucu arasında açık kalan çift yönlü bir bağlantıdır. Sunucu yeni fiyat geldiğinde bunu hemen iletir; istemcinin tekrar tekrar sormasına gerek kalmaz.",
+      "Bağlantı kopabilir; iyi bir istemci yeniden bağlanır (artan bekleme ile), kopma süresince eksik kalan veriyi REST ile tamamlar ve ekranda verinin eski olduğunu belirtir.",
+      "Akışlarda veri sırası ve zaman damgası önemlidir. Kaynak ve güncelleme zamanını kullanıcıya göstermek şeffaflık sağlar."
+    ],
+    "bodyEn": [
+      "A WebSocket is a two-way connection that stays open between the client and the server. When a new price arrives, the server passes it on immediately; the client does not need to ask again and again.",
+      "The connection can drop; a good client reconnects (with increasing back-off), fills in the data missed during the outage via REST, and shows on screen that the data is stale.",
+      "In streams, message order and timestamps matter. Showing the user the source and the update time provides transparency."
+    ],
+    "exampleTr": "Örnek: Bir ticker akışı saniyede birkaç mesaj gönderebilir; arayüz her mesajda değil, 250 ms gibi aralıklarla çizilirse pil ve performans korunur.",
+    "exampleEn": "Example: A ticker stream can send several messages per second; if the interface is redrawn at intervals such as 250 ms rather than on every message, battery and performance are preserved.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Bağlantıyı açın ve abone olun.",
+      "Mesajları sırasıyla işleyin.",
+      "Kopmada yeniden bağlanın.",
+      "Eksik veriyi REST ile tamamlayın."
+    ],
+    "stepsEn": [
+      "Open the connection and subscribe.",
+      "Process messages in order.",
+      "Reconnect on a drop.",
+      "Fill in missing data via REST."
+    ],
+    "mistakesTr": [
+      "Kopmayı ele almamak.",
+      "Her mesajda arayüzü yeniden çizmek.",
+      "Verinin yaşını göstermemek."
+    ],
+    "mistakesEn": [
+      "Not handling disconnections.",
+      "Redrawing the interface on every message.",
+      "Not showing the age of the data."
+    ],
+    "glossaryTr": [
+      "WebSocket: Kalıcı çift yönlü bağlantı.",
+      "Abonelik: Belirli veri akışına kayıt.",
+      "Yeniden bağlanma: Kopan bağlantıyı yeniden kurma."
+    ],
+    "glossaryEn": [
+      "WebSocket: A persistent two-way connection.",
+      "Subscription: Registering for a specific data stream.",
+      "Reconnect: Re-establishing a dropped connection."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "WebSocket’in avantajı nedir?",
+        "promptEn": "What is the advantage of a WebSocket?",
+        "optionsTr": [
+          "Sunucu veriyi anında iletir",
+          "Daha az güvenli",
+          "Yalnızca geçmiş veri"
+        ],
+        "optionsEn": [
+          "The server delivers data instantly",
+          "It is less secure",
+          "Only historical data"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Sürekli açık kanal.",
+        "explanationEn": "A continuously open channel."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Bağlantı koparsa ne yapılmalı?",
+        "promptEn": "What should be done if the connection drops?",
+        "optionsTr": [
+          "Yeniden bağlanıp eksiği tamamlamak",
+          "Uygulamayı kapatmak",
+          "Yok saymak"
+        ],
+        "optionsEn": [
+          "Reconnect and fill in what is missing",
+          "Close the app",
+          "Ignore it"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Dayanıklı istemci toparlanır.",
+        "explanationEn": "A resilient client recovers."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Arayüz neden aralıklı çizilir?",
+        "promptEn": "Why is the interface drawn at intervals?",
+        "optionsTr": [
+          "Performans ve pil için",
+          "Veri kaybı için",
+          "Zorunluluk"
+        ],
+        "optionsEn": [
+          "For performance and battery",
+          "To lose data",
+          "It is mandatory"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Her mesajda çizmek gereksizdir.",
+        "explanationEn": "Drawing on every message is unnecessary."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Verinin yaşını göstermek neden önemli?",
+        "promptEn": "Why is showing the age of the data important?",
+        "optionsTr": [
+          "Şeffaflık sağlar",
+          "Önemsizdir",
+          "Fiyatı değiştirir"
+        ],
+        "optionsEn": [
+          "It provides transparency",
+          "It is unimportant",
+          "It changes the price"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kullanıcı verinin güncelliğini bilmeli.",
+        "explanationEn": "The user should know how fresh the data is."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "data-ohlcv",
+    "category": "data",
+    "level": 2,
+    "order": 29,
+    "titleTr": "OHLCV: Mum verisi nasıl üretilir?",
+    "titleEn": "OHLCV and candle data",
+    "summaryTr": "İşlem akışından mumlara: toplulaştırma mantığı.",
+    "summaryEn": "From the trade stream to candles: the logic of aggregation.",
+    "bodyTr": [
+      "OHLCV; açılış, en yüksek, en düşük, kapanış ve hacmin kısaltmasıdır. Her mum, o aralıktaki tüm işlemlerin özetidir: ilk işlem açılış, son işlem kapanış, en yüksek/en düşük fiyat ve toplam miktar hacimdir.",
+      "Sunucu gelen işlem akışını zaman dilimlerine böler (1 dk, 1 sa, 1 gün) ve her aralık için bir mum üretir. Aralık içindeki yeni işlem, mevcut mumu günceller; aralık bitince mum kapanır.",
+      "Bu yüzden son mum ‘açık’tır ve değişebilir; kapanmış mumlara dayanan analiz daha tutarlıdır. İşlem olmayan aralıklarda mum boş kalabilir."
+    ],
+    "bodyEn": [
+      "OHLCV stands for open, high, low, close and volume. Each candle summarises all trades in that interval: the first trade is the open, the last trade is the close, the highest/lowest price are the high and low, and the total quantity is the volume.",
+      "The server splits the incoming trade stream into time frames (1 min, 1 h, 1 day) and produces a candle for each interval. A new trade within the interval updates the current candle; when the interval ends, the candle closes.",
+      "That is why the latest candle is ‘open’ and can change; analysis based on closed candles is more consistent. In intervals with no trades the candle may be empty."
+    ],
+    "exampleTr": "Örnek: 10:00–10:01 arasında işlemler 100, 101, 99, 100,5 ise mum: O=100, H=101, L=99, C=100,5.",
+    "exampleEn": "Example: If the trades between 10:00 and 10:01 are 100, 101, 99, 100.5, the candle is O=100, H=101, L=99, C=100.5.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Zaman dilimini seçin.",
+      "İşlemleri aralıklara dağıtın.",
+      "Her aralıkta O, H, L, C, V hesaplayın.",
+      "Açık mumu canlı güncelleyin."
+    ],
+    "stepsEn": [
+      "Choose the time frame.",
+      "Distribute the trades into intervals.",
+      "Calculate O, H, L, C, V in each interval.",
+      "Update the open candle live."
+    ],
+    "mistakesTr": [
+      "Açık mumu kapanmış sanmak.",
+      "Saat dilimini karıştırmak.",
+      "Hacmi farklı kaynaklardan toplamak."
+    ],
+    "mistakesEn": [
+      "Treating the open candle as closed.",
+      "Mixing up time zones.",
+      "Summing volume from different sources."
+    ],
+    "glossaryTr": [
+      "OHLCV: Açılış/Yüksek/Düşük/Kapanış/Hacim.",
+      "Toplulaştırma: Ham verinin özetlenmesi.",
+      "Açık mum: Henüz kapanmamış güncel mum."
+    ],
+    "glossaryEn": [
+      "OHLCV: Open/High/Low/Close/Volume.",
+      "Aggregation: Summarising raw data.",
+      "Open candle: The current candle that has not closed yet."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "OHLCV’de V neyi gösterir?",
+        "promptEn": "What does V in OHLCV stand for?",
+        "optionsTr": [
+          "Hacim",
+          "Değer",
+          "Volatilite"
+        ],
+        "optionsEn": [
+          "Volume",
+          "Value",
+          "Volatility"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Volume.",
+        "explanationEn": "Volume."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Açılış fiyatı hangisidir?",
+        "promptEn": "Which is the opening price?",
+        "optionsTr": [
+          "Aralıktaki ilk işlem fiyatı",
+          "Son işlem",
+          "Ortalama"
+        ],
+        "optionsEn": [
+          "The first trade price in the interval",
+          "The last trade",
+          "The average"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Dönemin ilk işlemidir.",
+        "explanationEn": "It is the first trade of the period."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Son (açık) mum için doğru olan?",
+        "promptEn": "What is true for the latest (open) candle?",
+        "optionsTr": [
+          "Değişebilir",
+          "Sabittir",
+          "Silinir"
+        ],
+        "optionsEn": [
+          "It can change",
+          "It is fixed",
+          "It is deleted"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yeni işlemler günceller.",
+        "explanationEn": "New trades update it."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Mumlar neyden üretilir?",
+        "promptEn": "What are candles produced from?",
+        "optionsTr": [
+          "İşlem akışından",
+          "Haberlerden",
+          "Tahminlerden"
+        ],
+        "optionsEn": [
+          "The trade stream",
+          "News",
+          "Forecasts"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "İşlem verisi toplulaştırılır.",
+        "explanationEn": "Trade data is aggregated."
+      }
+    ],
+    "active": true
+  },
+  {
+    "id": "data-licensing",
+    "category": "data",
+    "level": 3,
+    "order": 30,
+    "titleTr": "Piyasa verisi lisansı ve gecikme",
+    "titleEn": "Market data licensing and delay",
+    "summaryTr": "Verinin kaynağı, gecikmesi ve kullanım hakları neden önemli?",
+    "summaryEn": "Why do the source, delay and usage rights of data matter?",
+    "bodyTr": [
+      "Piyasa verisi çoğu zaman lisanslıdır. Borsalar ve veri sağlayıcıları gerçek zamanlı veriyi dağıtım koşullarına bağlar; ücretsiz planlar istek ve kullanım sınırlarıyla gelir. Bu yüzden bir uygulama veriyi kaynağını ve gecikmesini belirterek göstermelidir.",
+      "Gecikmeli veri (ör. 15 dakika) eğitim ve analiz için yeterli olabilir ama işlem kararı için uygun olmayabilir. Simülasyon verisi ise gerçek piyasayı yansıtmaz; yalnızca arayüzü ve emir akışını denemek içindir.",
+      "ARGENT’te simüle edilen varlıklar açıkça etiketlenir. Kendi projelerinizde de kaynak, gecikme ve lisans koşullarını kullanıcıya şeffaf biçimde belirtin."
+    ],
+    "bodyEn": [
+      "Market data is often licensed. Exchanges and data providers tie real-time data to distribution conditions; free plans come with request and usage limits. That is why an app should show data together with its source and delay.",
+      "Delayed data (e.g. 15 minutes) can be enough for education and analysis but may not be suitable for a trading decision. Simulation data does not reflect the real market; it is only for trying out the interface and the order flow.",
+      "In ARGENT, simulated assets are clearly labelled. In your own projects too, state the source, delay and licence terms to the user transparently."
+    ],
+    "exampleTr": "Örnek: Bir ekranda ‘Kaynak: simülasyon · Güncelleme: 12:03’ yazması kullanıcıya verinin gerçek olmadığını ve ne zaman güncellendiğini söyler.",
+    "exampleEn": "Example: A screen that says ‘Source: simulation · Updated: 12:03’ tells the user that the data is not real and when it was updated.",
+    "chart": [],
+    "chartCaptionTr": "",
+    "chartCaptionEn": "",
+    "aiPromptTr": "",
+    "aiPromptEn": "",
+    "stepsTr": [
+      "Veri kaynağını ve lisans koşullarını okuyun.",
+      "Gecikme süresini belirleyin.",
+      "Ekranda kaynak ve zamanı gösterin.",
+      "Simülasyon verisini açıkça etiketleyin."
+    ],
+    "stepsEn": [
+      "Read the data source and its licence terms.",
+      "Determine the delay.",
+      "Show the source and time on screen.",
+      "Label simulation data clearly."
+    ],
+    "mistakesTr": [
+      "Lisanssız veriyi yeniden dağıtmak.",
+      "Simülasyonu gerçek veri gibi göstermek.",
+      "Gecikmeyi gizlemek."
+    ],
+    "mistakesEn": [
+      "Redistributing unlicensed data.",
+      "Presenting a simulation as real data.",
+      "Hiding the delay."
+    ],
+    "glossaryTr": [
+      "Lisans: Veri kullanım izni.",
+      "Gecikmeli veri: Belirli süre geriden gelen veri.",
+      "Simülasyon: Gerçek piyasayı yansıtmayan üretilmiş veri."
+    ],
+    "glossaryEn": [
+      "Licence: Permission to use data.",
+      "Delayed data: Data that arrives a set time behind.",
+      "Simulation: Generated data that does not reflect the real market."
+    ],
+    "chartSymbol": "",
+    "interactive": "",
+    "questions": [
+      {
+        "id": "q1",
+        "promptTr": "Neden kaynak ve zaman gösterilir?",
+        "promptEn": "Why are the source and time shown?",
+        "optionsTr": [
+          "Şeffaflık ve doğru beklenti için",
+          "Süs için",
+          "Zorunlu değil"
+        ],
+        "optionsEn": [
+          "For transparency and correct expectations",
+          "For decoration",
+          "It is not required"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Kullanıcı verinin niteliğini bilmeli.",
+        "explanationEn": "The user should know the nature of the data."
+      },
+      {
+        "id": "q2",
+        "promptTr": "Simülasyon verisi neyi temsil eder?",
+        "promptEn": "What does simulation data represent?",
+        "optionsTr": [
+          "Gerçek piyasayı temsil etmez",
+          "Gerçek fiyatı",
+          "Resmi kapanışı"
+        ],
+        "optionsEn": [
+          "It does not represent the real market",
+          "The real price",
+          "The official close"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Yalnızca deneme içindir.",
+        "explanationEn": "It is for trying things out only."
+      },
+      {
+        "id": "q3",
+        "promptTr": "Gecikmeli veri ne için uygun olabilir?",
+        "promptEn": "What can delayed data be suitable for?",
+        "optionsTr": [
+          "Eğitim ve analiz",
+          "Anlık işlem kararı",
+          "Hiçbiri"
+        ],
+        "optionsEn": [
+          "Education and analysis",
+          "Instant trading decisions",
+          "None"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Gecikme anlık karar için risklidir.",
+        "explanationEn": "Delay is risky for instant decisions."
+      },
+      {
+        "id": "q4",
+        "promptTr": "Lisanssız veri dağıtımı ne yaratır?",
+        "promptEn": "What does distributing unlicensed data create?",
+        "optionsTr": [
+          "Hukuki risk",
+          "Hız",
+          "Maliyet azalması"
+        ],
+        "optionsEn": [
+          "Legal risk",
+          "Speed",
+          "Cost reduction"
+        ],
+        "correctIndex": 0,
+        "explanationTr": "Dağıtım hakları gerekir.",
+        "explanationEn": "Distribution rights are required."
+      }
+    ],
+    "active": true
+  }
+]

@@ -222,6 +222,10 @@ class LedgerService(
 
     fun isTradeSettled(tradeId: String): Boolean = tradeSettlement.isTradeSettled(tradeId)
 
+    fun quarantineTrade(tradeId: String, reason: String) = tradeSettlement.quarantineTrade(tradeId, reason)
+
+    fun quarantinedTradeIds(): Set<String> = tradeSettlement.quarantinedTradeIds()
+
     fun settleBinanceTestnetFill(
         executionId: String,
         holdId: String,

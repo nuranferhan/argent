@@ -39,7 +39,7 @@ import com.argent.client.core.TechnicalAnalysisDto
 import com.argent.client.core.TickerDto
 import com.argent.client.core.TradeDto
 import com.argent.client.core.fills
-import com.argent.client.core.health
+import com.argent.client.core.healthProbe
 import com.argent.client.core.history
 import com.argent.client.core.instruments
 import com.argent.client.core.orderBookFlow
@@ -60,7 +60,12 @@ import com.argent.client.core.tickerFlow
 import com.argent.terminal.ui.ArgentBg
 import com.argent.terminal.ui.ArgentGold
 import com.argent.terminal.ui.ArgentRed
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -115,6 +120,7 @@ internal fun TradingDesk(
     var flash by remember { mutableStateOf<String?>(null) }
     var health by remember { mutableStateOf("…") }
     var latencyMs by remember { mutableStateOf<Long?>(null) }
+    val contact = remember { ContactClock() }
     var recents by remember { mutableStateOf(TerminalPrefs.recentSymbols()) }
     var orderSubmitting by remember { mutableStateOf(false) }
     var orderRequestFingerprint by remember { mutableStateOf<String?>(null) }
@@ -597,7 +603,7 @@ internal fun TradingDesk(
         ticks.clear()
         launch {
             runCatching {
-                api.history(symbol).forEach { tick ->
+                api.history(symbol).also { contact.mark() }.forEach { tick ->
                     tick.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { value ->
                         chart.add(value)
                         addTick(tick.timestamp, value)
@@ -607,6 +613,7 @@ internal fun TradingDesk(
         }
         launch {
             api.tickerFlow().collect { t ->
+                contact.mark()
                 tickers[t.symbol] = t
                 if (t.symbol == symbol) {
                     val value = t.price.toFloatOrNull()?.takeIf(Float::isFinite) ?: return@collect
@@ -619,19 +626,33 @@ internal fun TradingDesk(
     }
     LaunchedEffect(symbol, refreshSeconds) {
         technicalAnalysis = null
-        launch { api.orderBookFlow(symbol).collect { book = it } }
+        launch { api.orderBookFlow(symbol).collect { contact.mark(); book = it } }
         launch {
             while (true) {
-                runCatching { api.ticker(symbol) }.onSuccess { ticker ->
-                    tickers[symbol] = ticker
-                    ticker.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
-                        chart.add(point)
-                        addTick(ticker.timestamp, point)
-                        while (chart.size > ChartLimits.HISTORY_POINTS) chart.removeAt(0)
+                withTimeoutOrNull(15_000) {
+                    runCatching { api.ticker(symbol) }.onSuccess { ticker ->
+                        contact.mark()
+                        tickers[symbol] = ticker
+                        ticker.price.toFloatOrNull()?.takeIf(Float::isFinite)?.let { point ->
+                            chart.add(point)
+                            addTick(ticker.timestamp, point)
+                            while (chart.size > ChartLimits.HISTORY_POINTS) chart.removeAt(0)
+                        }
                     }
                 }
-                runCatching { api.technicalAnalysis(symbol) }.onSuccess { technicalAnalysis = it }
                 delay(refreshSeconds * 1_000L)
+            }
+        }
+        // Analysis has its own loop so a slow ticker call cannot starve it; failures keep the last good value.
+        launch {
+            while (true) {
+                withTimeoutOrNull(15_000) {
+                    runCatching { api.technicalAnalysis(symbol) }.onSuccess {
+                        contact.mark()
+                        technicalAnalysis = it
+                    }
+                }
+                delay(maxOf(refreshSeconds, 3) * 1_000L)
             }
         }
     }
@@ -669,43 +690,43 @@ internal fun TradingDesk(
             }
         }
         while (true) {
-            if (!guestMode) {
-                runCatching { portfolio = api.portfolio() }
-                runCatching { orders = api.orders() }
-                runCatching { fills = api.fills() }
-            }
-            runCatching { blotter = api.publicTrades(symbol) }
-            runCatching {
-                val startedAt = System.nanoTime()
-                val h = api.health()
-                latencyMs = (System.nanoTime() - startedAt) / 1_000_000L
-                health =
-                    if (h.status == "UP") {
-                        buildString {
-                            append("INFRA OK · ")
-                            append(if (h.matchingEngine) "ENGINE OK" else "ENGINE PAUSED")
-                            append(" · ")
-                            append(h.executionMode.replace('_', ' '))
-                            append(" · CRYPTO ")
-                            append(h.cryptoMarketData)
-                            append(" · BIST ")
-                            append(h.bistMarketData)
-                        }
-                    } else {
-                        buildString {
-                            append("INFRA DEGRADED")
-                            if (!h.postgres) append(" · DB")
-                            if (!h.redis) append(" · REDIS")
-                            if (!h.rabbit) append(" · MQ")
-                            if (!h.invariantOk) append(" · LEDGER")
-                            if (!h.matchingEngine) append(" · ENGINE PAUSED")
-                        }
-                    }
-            }.onFailure {
-                latencyMs = null
-                health = "GATEWAY'E BAĞLANILAMIYOR · YENİDEN DENENİYOR"
+            // Independent, time-boxed reads: one slow endpoint must not delay the others.
+            coroutineScope {
+                if (!guestMode) {
+                    launch { withTimeoutOrNull(20_000) { runCatching { portfolio = api.portfolio() }.onSuccess { contact.mark() } } }
+                    launch { withTimeoutOrNull(20_000) { runCatching { orders = api.orders() }.onSuccess { contact.mark() } } }
+                    launch { withTimeoutOrNull(20_000) { runCatching { fills = api.fills() }.onSuccess { contact.mark() } } }
+                }
+                launch { withTimeoutOrNull(20_000) { runCatching { blotter = api.publicTrades(symbol) }.onSuccess { contact.mark() } } }
             }
             delay(refreshSeconds * 1_000L)
+        }
+    }
+    // Gateway health runs on its own loop. One failed or slow poll never turns the strip red:
+    // red needs several consecutive failures with no other successful gateway traffic.
+    LaunchedEffect(refreshSeconds) {
+        val tracker = HealthTracker(banner = health)
+        while (true) {
+            val startedAt = System.nanoTime()
+            try {
+                val h = withTimeout(10_000) { api.healthProbe() }
+                if (h != null) {
+                    latencyMs = (System.nanoTime() - startedAt) / 1_000_000L
+                    contact.mark()
+                    health = tracker.success(GatewayHealth.banner(h))
+                } else {
+                    contact.mark()
+                    health = tracker.reachableWithoutDetails()
+                }
+            } catch (failure: CancellationException) {
+                coroutineContext.ensureActive()
+                latencyMs = null
+                health = tracker.failure(contact.recent(30_000))
+            } catch (_: Exception) {
+                latencyMs = null
+                health = tracker.failure(contact.recent(30_000))
+            }
+            delay(maxOf(refreshSeconds, 2) * 1_000L)
         }
     }
 
@@ -909,6 +930,11 @@ internal fun TradingDesk(
             onFlash = { flash = it },
             onSectionChange = { exploreSection = it },
             onSelectSymbol = { symbol = it; price = "" },
+            onAskAssistant = {
+                assistantViewModel.prompt.value = it
+                tab = 4
+                exploreSection = null
+            },
         )
         if (expandedChart) {
             Dialog(onDismissRequest = { expandedChart = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

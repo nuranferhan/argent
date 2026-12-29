@@ -59,3 +59,11 @@ internal object Settlements : Table("settlements") {
         val createdAt = long("created_at")
         override val primaryKey = PrimaryKey(tradeId)
     }
+
+/** Trades whose funds hold no longer exists; recovery must not retry (and rescan the journal for) them on every start. */
+internal object QuarantinedTrades : Table("quarantined_trades") {
+    val tradeId = varchar("trade_id", 64)
+    val reason = varchar("reason", 512)
+    val createdAt = long("created_at")
+    override val primaryKey = PrimaryKey(tradeId)
+}

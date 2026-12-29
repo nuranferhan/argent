@@ -128,3 +128,17 @@ suspend fun ArgentApi.withdraw(
 ): BalanceDto = post("/api/v1/withdraw", WithdrawRequest(asset, amount, key))
 
 suspend fun ArgentApi.health(): HealthDto = get("/health")
+
+/**
+ * Health check that never triggers a session refresh. Returns the parsed health when the gateway
+ * allows it, or null when the gateway answered but refuses to share health details (for example
+ * 401/403 when an observability token is required). Network failures and timeouts still throw.
+ */
+suspend fun ArgentApi.healthProbe(): HealthDto? {
+    val response =
+        client.get("$baseUrl/health") {
+            token?.let { header("Authorization", "Bearer $it") }
+        }
+    if (!response.status.isSuccess()) return null
+    return runCatching { response.body<HealthDto>() }.getOrNull()
+}

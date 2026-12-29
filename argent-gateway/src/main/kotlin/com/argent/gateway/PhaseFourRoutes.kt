@@ -570,7 +570,7 @@ internal fun io.ktor.server.routing.Route.registerPhaseFourRoutes(ctx: GatewayRo
             val grossWin = closed.filter { it.signum() > 0 }.fold(BigDecimal.ZERO, BigDecimal::add)
             val grossLoss = closed.filter { it.signum() < 0 }.fold(BigDecimal.ZERO) { sum, value -> sum + value.abs() }
             val benchmarkMap = listOf("XU100" to "BIST100", "BTCUSDT" to "BTC").associate { (symbol, label) ->
-                label to (ctx.market.history(symbol).let { history ->
+                label to (runCatching { ctx.market.history(symbol) }.getOrDefault(emptyList()).let { history ->
                     if (history.size > 1 && BigDecimal(history.first().price).signum() > 0) {
                         BigDecimal(history.last().price).subtract(BigDecimal(history.first().price))
                             .divide(BigDecimal(history.first().price), 8, RoundingMode.HALF_UP)
@@ -587,7 +587,7 @@ internal fun io.ktor.server.routing.Route.registerPhaseFourRoutes(ctx: GatewayRo
                     profitFactor = if (grossLoss.signum() == 0) null else grossWin.divide(grossLoss, 4, RoundingMode.HALF_UP)
                         .stripTrailingZeros().toPlainString(),
                     maxDrawdown = drawdown.stripTrailingZeros().toPlainString(),
-                    sharpe = annualizedSharpe(ctx.assistantPortfolioHistory.dailyUsdEquity(p.accountId, System.currentTimeMillis() - 180L * 86_400_000L)),
+                    sharpe = runCatching { annualizedSharpe(ctx.assistantPortfolioHistory.dailyUsdEquity(p.accountId, System.currentTimeMillis() - 180L * 86_400_000L)) }.getOrNull(),
                     realizedPnl = total.stripTrailingZeros().toPlainString(),
                     equityCurve = points,
                     methodology = "FIFO closed-trade PnL after configured commission and adverse-slippage assumptions; excludes open positions. Drawdown is an absolute quote-currency amount. Annualized Sharpe uses daily complete USD-equity snapshots, a zero risk-free rate, and is unavailable until at least 21 daily observations exist. Benchmarks use the currently available market-history window, not the user's exact trade period.",

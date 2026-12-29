@@ -39,8 +39,9 @@
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
-      timeout: 5s
-      retries: 8
+      timeout: 15s
+      retries: 12
+      start_period: 90s
 
   prometheus:
     profiles: ["observability"]

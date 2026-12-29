@@ -80,6 +80,15 @@ internal object HealthSummary {
             )
         }
         if (!health.startsWith("INFRA")) return emptyList()
+        if (health.contains("SERVIS DETAYI YOK")) {
+            return listOf(
+                HealthItem(
+                    "Gateway",
+                    true,
+                    if (english) "Responding. Per-service details are not shared with this session." else "Yanıt veriyor. Servis ayrıntıları bu oturumla paylaşılmıyor.",
+                ),
+            )
+        }
         val all = parts(health)
         val failing = if (health.startsWith("INFRA DEGRADED")) all.drop(1).toSet() else emptySet()
         val services =

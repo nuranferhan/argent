@@ -117,6 +117,23 @@ internal class LedgerTradeSettlementService(
         return actual == expected
     }
 
+    /** Records a trade that can never settle (orphaned hold) so recovery skips it from now on. No balances change. */
+    fun quarantineTrade(tradeId: String, reason: String) {
+        transaction(db) {
+            if (QuarantinedTrades.selectAll().where { QuarantinedTrades.tradeId eq tradeId }.count() == 0L) {
+                QuarantinedTrades.insert {
+                    it[QuarantinedTrades.tradeId] = tradeId
+                    it[QuarantinedTrades.reason] = reason.take(500)
+                    it[createdAt] = Instant.now().toEpochMilli()
+                }
+            }
+        }
+    }
+
+    fun quarantinedTradeIds(): Set<String> = transaction(db) {
+        QuarantinedTrades.selectAll().map { it[QuarantinedTrades.tradeId] }.toSet()
+    }
+
     fun isTradeSettled(tradeId: String): Boolean = transaction(db) {
         Settlements.selectAll().where { Settlements.tradeId eq tradeId }.count() > 0
     }

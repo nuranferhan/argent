@@ -188,7 +188,7 @@ Terminal ve Android Ayarlar bölümünde hesap özeti, açık/koyu tema, metin b
 
 ## Lisans
 
-Telif Hakkı (c) 2026 Ad Soyad. Tüm hakları saklıdır.
+Telif Hakkı (c) 2026 Nuran Ferhan Kasap. Tüm hakları saklıdır.
 
 Yazılı izin olmadan bu kodun kullanılmasına, kopyalanmasına, değiştirilmesine veya dağıtılmasına izin verilmez.
 

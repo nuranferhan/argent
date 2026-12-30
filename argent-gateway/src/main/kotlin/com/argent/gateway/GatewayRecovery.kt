@@ -62,10 +62,13 @@ internal fun recoverGatewayState(
     orders.saveAll(recoveredOrders.associateBy { it.id }.values)
     log.info("Persisted recovered orders in {} ms", (System.nanoTime() - persistStartedAt) / 1_000_000)
     val persistedTrades = orders.findTradesForRecovery().map { TradeExecuted(aggregateId = it.symbol, trade = it) }
+    val quarantined = ledger.quarantinedTradeIds()
     val unsettled =
         (replayedEvents.filterIsInstance<TradeExecuted>() + persistedTrades)
             .distinctBy { it.trade.id }
+            .filterNot { it.trade.id in quarantined }
             .filterNot { ledger.isTradeSettled(it.trade.id) }
+    if (quarantined.isNotEmpty()) log.info("Skipping {} quarantined legacy trades during settlement recovery", quarantined.size)
     trading.recoverUnsettled(unsettled)
     recoveryEngine.shutdown()
 

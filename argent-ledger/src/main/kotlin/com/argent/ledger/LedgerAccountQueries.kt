@@ -72,7 +72,7 @@ internal class LedgerAccountQueries(
                     ${'$'}${'$'}
                 """.trimIndent())
             }
-            SchemaUtils.createMissingTablesAndColumns(Balances, JournalEntries, IdempotencyKeys, OrderHolds, OrderHoldAliases, Positions, Settlements)
+            SchemaUtils.createMissingTablesAndColumns(Balances, JournalEntries, IdempotencyKeys, OrderHolds, OrderHoldAliases, Positions, Settlements, QuarantinedTrades)
             if (isPostgres) {
                 exec("ALTER TABLE idempotency_keys ALTER COLUMN key TYPE VARCHAR(256)")
                 exec("ALTER TABLE idempotency_keys ADD COLUMN IF NOT EXISTS request_hash VARCHAR(128)")

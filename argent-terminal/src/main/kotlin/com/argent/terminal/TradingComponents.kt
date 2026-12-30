@@ -62,7 +62,7 @@ internal fun ChartPanel(
     ticker: TickerDto?,
     points: List<Float>,
     book: OrderBookDto,
-    analysis: TechnicalAnalysisDto?,
+    serverAnalysis: TechnicalAnalysisDto?,
     ticks: List<TickPoint> = emptyList(),
     candleMode: Boolean = false,
     timeframeSeconds: Int = 60,
@@ -117,6 +117,23 @@ internal fun ChartPanel(
         val safePoints =
             pointSnapshot.ifEmpty {
                 listOfNotNull(ticker?.price?.toFloatOrNull()?.takeIf(Float::isFinite))
+            }
+        val priceScale = ticker?.price?.substringAfter('.', "")?.length?.coerceIn(0, 8) ?: 2
+        val analysis: TechnicalAnalysisDto? =
+            remember(serverAnalysis, safePoints.size, safePoints.lastOrNull(), symbol) {
+                if (safePoints.isEmpty() && serverAnalysis == null) {
+                    null
+                } else {
+                    val local =
+                        LocalTechnicalAnalysis.compute(
+                            symbol,
+                            safePoints,
+                            ticker?.source,
+                            ticker?.timestamp?.takeIf { it > 0 } ?: System.currentTimeMillis(),
+                            priceScale,
+                        )
+                    LocalTechnicalAnalysis.merge(serverAnalysis, local)
+                }
             }
         var heikin by remember(symbol) { mutableStateOf(false) }
         val tickSnapshot = ticks.toList()
@@ -252,6 +269,12 @@ internal fun ChartPanel(
                     "UPWARD" -> UiStrings.text(UiTextKey.UPWARD, language)
                     "DOWNWARD" -> UiStrings.text(UiTextKey.DOWNWARD, language)
                     "MIXED" -> UiStrings.text(UiTextKey.MIXED, language)
+                    "INSUFFICIENT_DATA" ->
+                        if ((analysis?.sampleCount ?: 0) > 0) {
+                            (if (language == "en") "Collecting " else "Veri toplanıyor ") + "${analysis?.sampleCount}/50"
+                        } else {
+                            UiStrings.text(UiTextKey.WAITING_FOR_DATA, language)
+                        }
                     else -> UiStrings.text(UiTextKey.WAITING_FOR_DATA, language)
                 },
             )

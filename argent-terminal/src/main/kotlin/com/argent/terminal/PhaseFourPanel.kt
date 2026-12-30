@@ -49,9 +49,6 @@ import com.argent.client.core.WatchlistDto
 import com.argent.client.core.addWatchlistSymbol
 import com.argent.client.core.deleteWatchlist
 import com.argent.client.core.removeWatchlistSymbol
-import com.argent.client.core.completeLesson
-import com.argent.client.core.learningLessons
-import com.argent.client.core.LearningLessonDto
 import com.argent.client.core.createWatchlist
 import com.argent.client.core.performance
 import com.argent.client.core.askAssistant
@@ -75,7 +72,9 @@ import com.argent.terminal.ui.ArgentPanel
 import com.argent.terminal.ui.ArgentPanelAlt
 import com.argent.terminal.ui.ArgentRed
 import com.argent.terminal.ui.ArgentSilver
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 private val exploreSections = listOf("analysis", "reports", "journal", "market_tools", "learn")
 private const val HEAT_COLUMNS = 6
@@ -93,6 +92,7 @@ internal fun PhaseFourPanel(
     onFlash: (String) -> Unit,
     onSectionChange: (String) -> Unit = {},
     onSelectSymbol: (String) -> Unit = {},
+    onAskAssistant: (String) -> Unit = {},
 ) {
     val en = LocalUiLanguage.current == "en"
     val clipboard = LocalClipboardManager.current
@@ -103,8 +103,6 @@ internal fun PhaseFourPanel(
     var selectedListId by remember { mutableStateOf<String?>(null) }
     var performance by remember { mutableStateOf<com.argent.client.core.PerformanceDto?>(null) }
     var weeklySummary by remember { mutableStateOf<String?>(null) }
-    var lessons by remember { mutableStateOf(emptyList<LearningLessonDto>()) }
-    var selectedAnswers by remember { mutableStateOf(emptyMap<String, String>()) }
     var commission by remember { mutableStateOf("0") }
     var slippage by remember { mutableStateOf("0") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -112,14 +110,30 @@ internal fun PhaseFourPanel(
     var heatFilter by remember { mutableStateOf("all") }
     var classFilter by remember { mutableStateOf<String?>(null) }
     var closedTradeSummary by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(section, guestMode) {
+    var performanceLoading by remember { mutableStateOf(false) }
+    var performanceTick by remember { mutableStateOf(0) }
+    LaunchedEffect(section, guestMode, performanceTick) {
+        if (!guestMode && (section == "analysis" || section == "reports")) {
+            performanceLoading = true
+            var attempt = 0
+            var loaded = false
+            while (!loaded && attempt < 4) {
+                attempt++
+                runCatching { withTimeout(20_000) { api.performance() } }
+                    .onSuccess { performance = it; error = null; loaded = true }
+                    .onFailure { failure ->
+                        error = failure.message?.takeIf { it.isNotBlank() }
+                            ?: if (en) "Performance data could not be loaded." else "Performans verisi alınamadı."
+                    }
+                if (!loaded) delay(3_000)
+            }
+            performanceLoading = false
+        }
         if (!guestMode) {
-            if (section == "analysis" || section == "reports") runCatching { performance = api.performance() }.onFailure { error = it.message }
             if (section == "market_tools") {
                 runCatching { lists = api.watchlists() }.onFailure { error = it.message }
                 runCatching { api.simulationPreferences().also { commission = it.commissionBps; slippage = it.slippageBps } }
             }
-            if (section == "learn") runCatching { lessons = api.learningLessons() }.onFailure { error = it.message }
         }
     }
     val currentHeight = rememberUpdatedState(height)
@@ -155,7 +169,20 @@ internal fun PhaseFourPanel(
             Spacer(Modifier.weight(1f))
             CompactButton(if (en) "Close" else "Kapat", onClose, primary = false, color = ArgentMuted)
         }
-        if (guestMode && section != "market_tools" && section != "analysis") {
+        if (section == "learn") {
+            // Kurs uygulamayla birlikte geldiği için misafir kullanıcılar ve çevrimdışı kullanım da desteklenir.
+            LearnTab(
+                api = api,
+                guestMode = guestMode,
+                onFlash = onFlash,
+                onOpenOrder = {
+                    onSelectSymbol(it)
+                    onClose()
+                },
+                onAskAssistant = onAskAssistant,
+                modifier = Modifier.weight(1f),
+            )
+        } else if (guestMode && section != "market_tools" && section != "analysis") {
             Text(
                 if (en) "Sign in to access this personal feature." else "Bu kişisel özelliğe erişmek için giriş yapın.",
                 color = ArgentMuted,
@@ -172,15 +199,39 @@ internal fun PhaseFourPanel(
                 when (section) {
                     "analysis", "reports" -> {
                         val p = performance
-                        if (p == null) {
+                        if (section == "analysis") item { MarketSnapshotCard(instruments, tickers, en, onSelectSymbol) }
+                        if (guestMode) {
                             item {
                                 Text(
-                                    if (en) "No realized performance data yet." else "Henüz gerçekleşmiş performans verisi yok.",
+                                    if (en) "Sign in to see your realized performance." else "Gerçekleşen performansını görmek için giriş yap.",
                                     color = ArgentMuted,
                                     fontSize = 12.sp,
                                 )
                             }
+                        } else if (p == null) {
+                            item {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        when {
+                                            performanceLoading -> if (en) "Loading performance data…" else "Performans verisi yükleniyor…"
+                                            else -> if (en) "Performance data is not available right now." else "Performans verisi şu an alınamıyor."
+                                        },
+                                        color = ArgentMuted,
+                                        fontSize = 12.sp,
+                                    )
+                                    if (!performanceLoading) CompactButton(if (en) "Retry" else "Yeniden dene", onClick = { performanceTick++ })
+                                }
+                            }
                         } else if (section == "analysis") {
+                            if (p.closedTrades == 0) {
+                                item {
+                                    Text(
+                                        if (en) "No closed trades yet. Figures below fill in after your first closing sale." else "Henüz kapanmış işlem yok. Aşağıdaki değerler ilk kapanış satışından sonra dolar.",
+                                        color = ArgentMuted,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                            }
                             item {
                                 val pnl = p.realizedPnl.toDoubleOrNull()
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -420,41 +471,6 @@ internal fun PhaseFourPanel(
                             }
                         }
                     }
-                    "learn" -> {
-                        item {
-                            val total = lessons.sumOf { it.questions.size }
-                            val answered = lessons.sumOf { lesson -> lesson.questions.count { it.id in selectedAnswers } }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (en) "Market mechanics and risk management" else "Piyasa işleyişi ve risk yönetimi", color = ArgentGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.weight(1f))
-                                if (total > 0) Text("$answered/$total ${if (en) "answered" else "yanıtlandı"}", color = ArgentMuted, fontSize = 10.sp)
-                            }
-                        }
-                        items(lessons, key = { it.id }) { lesson ->
-                            PanelCard(if (en) lesson.title else lesson.titleTr) {
-                                Text(if (en) lesson.body else lesson.bodyTr, color = ArgentSilver, fontSize = 12.sp)
-                                lesson.questions.forEach { question ->
-                                    Text(if (en) question.prompt else question.promptTr, color = ArgentSilver, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        question.options.forEachIndexed { optionIndex, option ->
-                                            val shownOption = if (en) option else question.optionsTr.getOrNull(optionIndex) ?: option
-                                            val chosen = selectedAnswers[question.id] == option
-                                            Chip(if (chosen) "✓ $shownOption" else shownOption, chosen, ArgentGold) { selectedAnswers = selectedAnswers + (question.id to option) }
-                                        }
-                                    }
-                                }
-                                CompactButton(
-                                    if (guestMode) if (en) "Sign in to save progress" else "İlerlemeyi kaydetmek için giriş yapın" else if (en) "Submit answers" else "Cevapları gönder",
-                                    enabled = !guestMode && selectedAnswers.keys.containsAll(lesson.questions.map { it.id }),
-                                    onClick = { scope.launch {
-                                        runCatching { api.completeLesson(lesson.id, selectedAnswers.filterKeys { key -> lesson.questions.any { it.id == key } }) }
-                                            .onSuccess { onFlash(if (en) "Passed · ${it.quizScore}%" else "Başarılı · %${it.quizScore}") }
-                                            .onFailure { error = it.message }
-                                    } },
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -635,4 +651,42 @@ private fun String.title(en: Boolean): String = when (this) {
     "journal" -> if (en) "Trade journal" else "İşlem günlüğü"
     "learn" -> if (en) "Learn" else "Öğren"
     else -> if (en) "Screener & tools" else "Tarayıcı ve araçlar"
+}
+
+@Composable
+private fun MarketSnapshotCard(
+    instruments: List<InstrumentDto>,
+    tickers: Map<String, TickerDto>,
+    en: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    val moves =
+        instruments.filter { it.active }.mapNotNull { instrument ->
+            dailyChange(tickers[instrument.symbol])?.let { instrument.symbol to it }
+        }
+    PanelCard(
+        if (en) "Market snapshot" else "Piyasa özeti",
+        if (en) "Daily moves of instruments with a live price." else "Canlı fiyatı olan enstrümanların günlük hareketi.",
+    ) {
+        if (moves.isEmpty()) {
+            Text(if (en) "Waiting for live prices…" else "Canlı fiyatlar bekleniyor…", color = ArgentMuted, fontSize = 11.sp)
+        } else {
+            val up = moves.count { it.second > 0 }
+            val down = moves.count { it.second < 0 }
+            Text(
+                if (en) "${moves.size} priced · $up up · $down down · ${moves.size - up - down} flat" else "${moves.size} fiyatlı · $up yükselen · $down düşen · ${moves.size - up - down} yatay",
+                color = ArgentSilver,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                moves.sortedByDescending { it.second }.take(4).forEach { (sym, c) ->
+                    Chip("$sym ${"%+.2f%%".format(c)}", false, ArgentGreen) { onSelect(sym) }
+                }
+                moves.sortedBy { it.second }.take(4).filter { it.second < 0 }.forEach { (sym, c) ->
+                    Chip("$sym ${"%+.2f%%".format(c)}", false, ArgentRed) { onSelect(sym) }
+                }
+            }
+        }
+    }
 }

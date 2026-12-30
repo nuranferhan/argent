@@ -445,22 +445,41 @@ class TradingService(
     }
 
     fun recoverUnsettled(events: List<com.argent.common.events.TradeExecuted>) {
+        // Orders whose funds hold is gone: every other trade touching them fails the same way, so they are
+        // quarantined without another (slow) settlement attempt.
+        val missingHoldOrders = mutableSetOf<String>()
+        var skippedWithoutRetry = 0
         events.forEach { event ->
-            log.info("Replaying settlement for trade {}", event.trade.id)
+            val trade = event.trade
+            if (trade.buyOrderId in missingHoldOrders || trade.sellOrderId in missingHoldOrders) {
+                runCatching { orders.saveTrade(trade) }
+                runCatching { ledger.quarantineTrade(trade.id, "Missing funds hold (known orphaned order)") }
+                skippedWithoutRetry++
+                return@forEach
+            }
+            log.info("Replaying settlement for trade {}", trade.id)
             try {
-                persistAndSettle(event.trade)
+                persistAndSettle(trade)
             } catch (failure: com.argent.ledger.OrphanedHoldException) {
                 // Old databases may contain a trade row whose matching order was
                 // cancelled and whose settlement never committed. Do not let one
                 // orphan prevent the gateway from serving healthy accounts.
                 log.error(
                     "Skipping orphaned legacy trade during settlement recovery tradeId={} buyOrderId={} sellOrderId={}: {}",
-                    event.trade.id,
-                    event.trade.buyOrderId,
-                    event.trade.sellOrderId,
+                    trade.id,
+                    trade.buyOrderId,
+                    trade.sellOrderId,
                     failure.message,
                 )
+                failure.message?.removePrefix("Missing funds hold for order ")
+                    ?.takeIf { failure.message!!.startsWith("Missing funds hold for order ") }
+                    ?.let { missingHoldOrders += it.trim() }
+                runCatching { ledger.quarantineTrade(trade.id, failure.message ?: "Orphaned hold") }
+                    .onFailure { log.warn("Could not quarantine trade {}: {}", trade.id, it.message) }
             }
+        }
+        if (skippedWithoutRetry > 0) {
+            log.warn("Quarantined {} further trades of already-orphaned orders without retrying", skippedWithoutRetry)
         }
     }
 

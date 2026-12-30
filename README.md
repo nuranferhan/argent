@@ -185,3 +185,13 @@ API yüzeyi ve bağımlılık koordinatları `argent-matching-core` Gradle modü
 ## Ayarlar ve gizli bilgiler
 
 Terminal ve Android Ayarlar bölümünde hesap özeti, açık/koyu tema, metin boyutu ve yenileme aralığı bulunur. Örnek değişkenler `.env.example` içindedir.
+
+## Lisans
+
+Telif Hakkı (c) 2026 Ad Soyad. Tüm hakları saklıdır.
+
+Yazılı izin olmadan bu kodun kullanılmasına, kopyalanmasına, değiştirilmesine veya dağıtılmasına izin verilmez.
+
+Üçüncü taraf bileşenler kendi lisanslarına tabidir.
+
+

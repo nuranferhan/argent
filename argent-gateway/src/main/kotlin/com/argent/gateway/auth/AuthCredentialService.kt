@@ -23,6 +23,9 @@ internal class AuthCredentialService(
         password.length >= MIN_NEW_PASSWORD_CHARS &&
             password.toByteArray(Charsets.UTF_8).size in MIN_PASSWORD_BYTES..MAX_PASSWORD_BYTES
 
+    // Separators and header characters would let one "address" reach several mailboxes.
+    private fun validEmail(email: String): Boolean = email.length in 5..255 && EMAIL.matches(email)
+
     fun register(
         email: String,
         password: String,
@@ -30,7 +33,7 @@ internal class AuthCredentialService(
         role: UserRole = UserRole.USER,
     ): UserAccount {
         val normalized = email.trim().lowercase()
-        require(normalized.contains("@") && normalized.length in 5..255) { "Invalid email" }
+        require(validEmail(normalized)) { "Invalid email" }
         require(validNewPasswordInput(password)) {
             "New passwords must contain at least 12 characters and at most 72 UTF-8 bytes"
         }
@@ -83,7 +86,7 @@ internal class AuthCredentialService(
         emailVerified: Boolean = false,
     ): AuthenticatedRegistration {
         val normalized = email.trim().lowercase()
-        require(normalized.contains("@") && normalized.length in 5..255) { "Invalid email" }
+        require(validEmail(normalized)) { "Invalid email" }
         require(validNewPasswordInput(password)) {
             "New passwords must contain at least 12 characters and at most 72 UTF-8 bytes"
         }
@@ -153,6 +156,12 @@ internal class AuthCredentialService(
                     it[GoogleIdentities.userId] = userId
                     it[createdAt] = System.currentTimeMillis()
                 }
+                if (!existing[Users.emailVerified]) {
+                    // Nobody proved ownership of this address before Google did: drop the earlier password and
+                    // sessions so that whoever pre-registered it cannot stay inside the account.
+                    Users.update({ Users.id eq userId }) { it[passwordHash] = BCrypt.hashpw(UUID.randomUUID().toString(), BCrypt.gensalt(12)) }
+                    RefreshTokens.update({ RefreshTokens.userId eq userId }) { it[revoked] = true }
+                }
                 Users.update({ Users.id eq userId }) { it[Users.emailVerified] = true }
                 val role = UserRole.valueOf(existing[Users.role])
                 val tenantId = defaultTenantId(userId)
@@ -201,12 +210,10 @@ internal class AuthCredentialService(
         if (!validPasswordInput(password)) throw IllegalArgumentException("Invalid credentials")
         val normalized = email.trim().lowercase()
         return transaction(db) {
-            val row =
-                Users.selectAll().where { Users.email eq normalized }.firstOrNull()
-                    ?: throw IllegalArgumentException("Invalid credentials")
-            if (!row[Users.active]) throw IllegalArgumentException("Account disabled")
-            if (row[Users.deletedAt] != null) throw IllegalArgumentException("Account deleted")
-            if (!BCrypt.checkpw(password, row[Users.passwordHash])) {
+            val row = Users.selectAll().where { Users.email eq normalized }.firstOrNull()
+            // Same work and same answer for unknown, disabled and wrong-password accounts (no enumeration).
+            val matches = BCrypt.checkpw(password, row?.get(Users.passwordHash) ?: DUMMY_HASH)
+            if (row == null || !matches || !row[Users.active] || row[Users.deletedAt] != null) {
                 throw IllegalArgumentException("Invalid credentials")
             }
             issueTokens(row[Users.id], UserRole.valueOf(row[Users.role]), defaultTenantId(row[Users.id]), deviceId)
@@ -232,7 +239,7 @@ internal class AuthCredentialService(
         rawToken: String,
     ): AuthService.TokenPair {
         val normalized = email.trim().lowercase()
-        require(normalized.contains("@") && normalized.length in 5..255) { "Invalid email" }
+        require(validEmail(normalized)) { "Invalid email" }
         require(validNewPasswordInput(password)) {
             "New passwords must contain at least 12 characters and at most 72 UTF-8 bytes"
         }
@@ -285,5 +292,7 @@ internal class AuthCredentialService(
         private const val MIN_PASSWORD_BYTES = 8
         private const val MIN_NEW_PASSWORD_CHARS = 12
         private const val MAX_PASSWORD_BYTES = 72
+        private val EMAIL = Regex("""[^\s@,;:<>()\[\]"\\]+@[^\s@,;:<>()\[\]"\\]+""")
+        private val DUMMY_HASH: String by lazy { BCrypt.hashpw(UUID.randomUUID().toString(), BCrypt.gensalt(12)) }
     }
 }

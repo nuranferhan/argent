@@ -73,6 +73,14 @@
       dockerfile: Dockerfile
     init: true
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
     environment:
       ARGENT_ENV: ${ARGENT_ENV:-dev}
       ARGENT_CORS_HOSTS: ${ARGENT_CORS_HOSTS:-}

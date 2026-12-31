@@ -7,6 +7,8 @@ FROM eclipse-temurin:21-jre-alpine@sha256:82cf3d9ccbe1ed46252008d51b2f2329e6b9e8
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /src/argent-gateway/build/install/argent-gateway /app
 ENV ARGENT_BIND_HOST=0.0.0.0
+# A bare "docker run" must not fall back to development defaults. Compose overrides this explicitly.
+ENV ARGENT_ENV=prod
 ENV HOME=/tmp
 EXPOSE 8080
 USER 10001:10001

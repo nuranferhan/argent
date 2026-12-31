@@ -43,6 +43,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!protectActivity()) return
         // Chat history is wiped each time the app is opened (a rotation keeps it: savedInstanceState != null).
         if (savedInstanceState == null) AssistantSessions.clearAll()
         captureNotificationIntent(intent)
@@ -61,6 +62,29 @@ class MainActivity : FragmentActivity() {
             runCatching { ChartWebViewPool.prewarm(applicationContext) }
             false
         }
+    }
+
+    /** Release-only hardening; returns false when the device is unsafe and the app must not start. */
+    private fun protectActivity(): Boolean {
+        if (BuildConfig.DEBUG) return true
+        // Keeps balances out of screenshots, screen recordings and the recent-apps preview.
+        if (!BuildConfig.ALLOW_SCREENSHOTS) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        // Ignore taps while another app draws over this window (tapjacking).
+        window.decorView.filterTouchesWhenObscured = true
+        if (!DeviceIntegrity.isCompromised(this)) return true
+        SecureSessionStore(this).save(null, null)
+        ArgentHomeWidget.clearPrivate(this)
+        val english = getSharedPreferences("argent-ui", 0).getString("language", "tr") == "en"
+        android.app.AlertDialog.Builder(this)
+            .setTitle("ARGENT")
+            .setMessage(
+                if (english) "This device or app copy is not secure (root, debugger or tampering). ARGENT will close."
+                else "Bu cihaz veya uygulama kopyası güvenli değil (root, hata ayıklayıcı veya değiştirilmiş uygulama). ARGENT kapatılacak.",
+            )
+            .setCancelable(false)
+            .setPositiveButton(if (english) "Close" else "Kapat") { _, _ -> finishAndRemoveTask() }
+            .show()
+        return false
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

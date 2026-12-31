@@ -2,8 +2,6 @@ package com.argent.gateway
 
 import com.argent.gateway.api.ErrorResponse
 import com.argent.gateway.api.HealthResponse
-import com.auth0.jwt.JWT
-import com.auth0.jwt.algorithms.Algorithm
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
@@ -82,21 +80,18 @@ internal fun Route.registerPortfolioSocket(ctx: GatewayRouteContext) {
                     ?.trim()
                     ?.takeIf(String::isNotEmpty)
                     ?: return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Bearer token required"))
-            val decoded =
-                runCatching { JWT.require(Algorithm.HMAC256(config.jwtSecret)).build().verify(token) }.getOrNull()
-                    ?: return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid token"))
-            val userId = decoded.getClaim("userId").asString() ?: decoded.subject
-            if (auth.getUser(userId)?.active != true) {
-                return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "account unavailable"))
-            }
-            val tenantId = decoded.getClaim("tenantId").asString()
-            val access = tenantId?.let { auth.tenantAccess(userId, it) }
-            val accountId = decoded.getClaim("accountId").asString()
-            if (access == null || accountId != access.accountId || accountId.isNullOrBlank()) {
-                return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "account unavailable"))
-            }
+            var session =
+                resolveWebSocketPrincipal(token, config.jwtSecret, auth)
+                    ?: return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "invalid session"))
+            var lastAuthorizationCheck = System.currentTimeMillis()
             while (true) {
-                val snapshot = portfolioSnapshot(accountId, market.allLastPrices())
+                // An open socket must not outlive the token, the account or the workspace membership.
+                if (System.currentTimeMillis() - lastAuthorizationCheck >= 30_000L) {
+                    session = resolveWebSocketPrincipal(token, config.jwtSecret, auth)
+                        ?: return@webSocket close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "session expired or revoked"))
+                    lastAuthorizationCheck = System.currentTimeMillis()
+                }
+                val snapshot = portfolioSnapshot(session.accountId, market.allLastPrices())
                 send(Frame.Text(json.encodeToString(snapshot)))
                 delay(1_000)
             }

@@ -12,6 +12,16 @@
 -keepattributes Signature
 -dontwarn org.slf4j.**
 
+# Make decompiled release code harder to follow and keep debug logs out of it.
+-repackageclasses ''
+-allowaccessmodification
+-renamesourcefileattribute x
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+
 # The chart page reports its first drawn frame through this WebView bridge; R8 must not strip it.
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

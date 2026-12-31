@@ -163,6 +163,8 @@ internal object ChartWebViewPool {
             settings.domStorageEnabled = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.setGeolocationEnabled(false)
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = android.view.View.OVER_SCROLL_NEVER
@@ -207,13 +209,18 @@ internal object ChartWebViewPool {
                         if (request.isForMainFrame) chart.fail()
                     }
 
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                        request.url.host == "www.tradingview.com" &&
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        // The page holds a JavaScript bridge, so it never navigates anywhere. The one
+                        // attribution link opens in the browser instead.
+                        if (request.url.scheme == "https" && request.url.host == "www.tradingview.com") {
                             runCatching {
                                 chart.appContext.startActivity(
                                     Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                 )
-                            }.isSuccess
+                            }
+                        }
+                        return true
+                    }
                 }
             loadDataWithBaseURL("https://appassets.argent.local/", chartHtml(app), "text/html", "UTF-8", null)
         }

@@ -47,6 +47,10 @@ internal fun Route.registerMarketSockets(
     json: Json,
 ) {
     webSocket("/ws/ticker") {
+        val address = clientAddressResolver.resolve(call.request.local.remoteHost, call.request.header("X-Forwarded-For"))
+        if (!limiter.allow("ws:ticker:$address", 120, 60)) {
+            return@webSocket close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "connection rate limit"))
+        }
         val job =
             launch {
                 // A slow phone must never back-pressure the shared price publisher: drop its oldest ticks instead.

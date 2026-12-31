@@ -62,6 +62,7 @@ class ArgentApi(
         HttpClient(CIO) {
             install(ContentNegotiation) { json(json) }
             install(WebSockets)
+            install(SecureTransport)
             install(HttpTimeout) {
                 requestTimeoutMillis = 75_000
                 connectTimeoutMillis = 5_000

@@ -37,6 +37,8 @@ internal class AccountEmailSender(private val config: AppConfig) : AccountMailSe
             put("mail.smtp.auth", (config.smtpUsername != null).toString())
             put("mail.smtp.starttls.enable", "true")
             put("mail.smtp.starttls.required", "true")
+            // Off by default in Jakarta Mail 2.0: without it any valid certificate is accepted (MITM).
+            put("mail.smtp.ssl.checkserveridentity", "true")
             put("mail.smtp.connectiontimeout", "10000")
             put("mail.smtp.timeout", "10000")
             put("mail.smtp.writetimeout", "10000")
@@ -61,6 +63,8 @@ internal class AccountEmailSender(private val config: AppConfig) : AccountMailSe
             put("mail.smtp.auth", (config.smtpUsername != null).toString())
             put("mail.smtp.starttls.enable", "true")
             put("mail.smtp.starttls.required", "true")
+            // Off by default in Jakarta Mail 2.0: without it any valid certificate is accepted (MITM).
+            put("mail.smtp.ssl.checkserveridentity", "true")
             put("mail.smtp.connectiontimeout", "10000")
             put("mail.smtp.timeout", "10000")
             put("mail.smtp.writetimeout", "10000")

@@ -24,6 +24,8 @@ import com.argent.gateway.mm.MarketMakerControlStore
 import com.argent.gateway.order.OrderRepository
 import com.argent.gateway.ratelimit.RedisRateLimiter
 import com.argent.gateway.security.ClientAddressResolver
+import com.argent.gateway.security.RequestPolicy
+import com.argent.gateway.security.SecurityHeaders
 import com.argent.gateway.trading.BinanceTestnetExecutionService
 import com.argent.gateway.trading.TradingService
 import com.argent.market.BinanceSpotTestnet
@@ -50,6 +52,7 @@ import io.ktor.server.auth.principal
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.metrics.micrometer.MicrometerMetrics
 import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
@@ -326,7 +329,8 @@ fun main() {
         embeddedServer(Netty, port = config.port, host = config.bindHost) {
             install(ContentNegotiation) { json(json) }
             install(CORS) {
-                config.corsHosts.forEach { allowHost(it, schemes = listOf("http", "https")) }
+                val corsSchemes = if (config.isDev) listOf("http", "https") else listOf("https")
+                config.corsHosts.forEach { allowHost(it, schemes = corsSchemes) }
                 allowHeader(HttpHeaders.ContentType)
                 allowHeader(HttpHeaders.Authorization)
                 allowHeader("Idempotency-Key")
@@ -336,6 +340,7 @@ fun main() {
                 allowMethod(HttpMethod.Patch)
                 allowMethod(HttpMethod.Delete)
             }
+            install(SecurityHeaders) { hsts = !config.isDev }
             install(CallLogging)
             install(StatusPages) {
                 exception<MissingAuthenticatedPrincipal> { call, _ ->
@@ -348,6 +353,10 @@ fun main() {
                         ErrorResponse("Matching engine is busy; retry shortly"),
                     )
                 }
+                // Malformed JSON is the caller's mistake; answer without echoing parser internals.
+                exception<BadRequestException> { call, _ ->
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Bad request"))
+                }
                 exception<IllegalArgumentException> { call, cause ->
                     call.respond(HttpStatusCode.BadRequest, ErrorResponse(cause.message ?: "Bad request"))
                 }
@@ -359,6 +368,8 @@ fun main() {
             install(WebSockets) {
                 pingPeriodMillis = 15_000
                 timeoutMillis = 30_000
+                // Clients only send keep-alives; the Ktor default is effectively unlimited.
+                maxFrameSize = 64L * 1024
             }
             install(MicrometerMetrics) { registry = prometheus }
             install(Authentication) {
@@ -389,7 +400,26 @@ fun main() {
             }
 
             intercept(ApplicationCallPipeline.Plugins) {
-                val path = call.request.path()
+                val path = RequestPolicy.normalizePath(call.request.path())
+                val method = call.request.httpMethod.value
+                when (
+                    RequestPolicy.checkBody(
+                        path,
+                        method,
+                        call.request.header(HttpHeaders.ContentLength),
+                        call.request.header(HttpHeaders.TransferEncoding),
+                    )
+                ) {
+                    RequestPolicy.BodyCheck.OK -> Unit
+                    RequestPolicy.BodyCheck.TOO_LARGE -> {
+                        call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponse("Request body too large"))
+                        return@intercept finish()
+                    }
+                    RequestPolicy.BodyCheck.LENGTH_REQUIRED -> {
+                        call.respond(HttpStatusCode.LengthRequired, ErrorResponse("Content-Length required"))
+                        return@intercept finish()
+                    }
+                }
                 val skip = path == "/" || path == "/health" || path == "/metrics"
                 if (skip) return@intercept
                 val remoteHost =
@@ -397,29 +427,7 @@ fun main() {
                         call.request.local.remoteHost,
                         call.request.header("X-Forwarded-For"),
                     )
-                val (bucket, requestLimit) =
-                    when (path) {
-                        // Account/device buckets apply in the route. This IP bucket is deliberately
-                        // looser for households and carrier-grade NAT users behind shared addresses.
-                        "/api/v1/auth/login" -> "auth:login" to 60
-                        "/api/v1/auth/register" -> "auth:register" to 10
-                        "/api/v1/auth/password/forgot" -> "auth:password-forgot" to 5
-                        "/api/v1/auth/account-deletion/request" -> "auth:account-deletion" to 3
-                        "/api/v1/auth/google/nonce" -> "auth:google-nonce" to 10
-                        "/api/v1/auth/google" -> "auth:google" to 10
-                        "/api/v1/auth/register/invitation" -> "auth:invitation" to 10
-                        "/api/v1/auth/refresh" -> "auth:refresh" to 20
-                        "/api/v1/assistant/chat" -> "api:assistant" to 20
-                        else ->
-                            if (call.request.httpMethod == HttpMethod.Get) {
-                                // The desktop terminal polls several read endpoints every second. A single
-                                // IP-wide 120/minute bucket throttles normal UI use (and users behind NAT).
-                                // Keep reads bounded per route, while preserving a shared write limit below.
-                                "api:read:$path" to 300
-                            } else {
-                                "api:write" to 120
-                            }
-                    }
+                val (bucket, requestLimit) = RequestPolicy.rateLimitFor(path, method)
                 if (!limiter.allow("$bucket:$remoteHost", requestLimit)) {
                     call.respond(HttpStatusCode.TooManyRequests, ErrorResponse("Rate limit exceeded"))
                     finish()

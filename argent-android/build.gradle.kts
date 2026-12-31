@@ -26,6 +26,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 110
         versionName = "1.1.0"
+        // SHA-256 of the release signing certificate (with Play App Signing: the "app signing key" one).
+        val signerSha256 = (providers.gradleProperty("ARGENT_SIGNER_SHA256").orNull
+            ?: System.getenv("ARGENT_SIGNER_SHA256")).orEmpty().replace(":", "").trim().lowercase()
+        buildConfigField("String", "SIGNER_SHA256", "\"$signerSha256\"")
+        // Release builds block screenshots; -PARGENT_ALLOW_SCREENSHOTS=true is only for recording a demo.
+        val allowScreenshots = providers.gradleProperty("ARGENT_ALLOW_SCREENSHOTS").orNull == "true"
+        buildConfigField("boolean", "ALLOW_SCREENSHOTS", allowScreenshots.toString())
     }
 
     buildFeatures {
